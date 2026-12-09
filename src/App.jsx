@@ -11,7 +11,7 @@ import { fetchMe } from '../features/auth/authSlice'
 export default function App() {
   const dispatch = useDispatch()
 
-  const isInitialized = useSelector(state => state.auth.isInitailized)
+const isInitialized = useSelector((state) => state.auth.isInitialized)
   useEffect(() => {
     console.log('App mounted, calling fetchMe')
     dispatch(fetchMe())

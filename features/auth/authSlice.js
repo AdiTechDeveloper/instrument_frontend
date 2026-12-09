@@ -1,91 +1,114 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { api, csrf } from "../../src/lib/axios";
 
+
 export const login = createAsyncThunk(
-    'auth/login',
-    async (creditianls, { rejectWithValue }) => {
-        try {
-            await csrf()
-            const response = await api.post("auth/login", creditianls)
-            return response.data.data
-        } catch (error) {
-            return rejectWithValue(error?.response?.data ?? { message: 'Network error' })
-        }
+  'auth/login',
+  async (credentials, { rejectWithValue }) => {
+    try {
+      await csrf()
+      const res = await api.post('/auth/login', credentials, { skipGlobalError: true })
+      return res.data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data ?? { message: 'Network error' })
     }
-
+  }
 )
+
 export const fetchMe = createAsyncThunk(
-    'auth/fetchMe',
-    async (_, { rejectWithValue }) => {
-        try {
-
-            const response = await api.get("auth/me")
-            return response.data.data
-        } catch (error) {
-            return rejectWithValue(error?.response?.data ?? { message: 'Network error' })
-        }
+  'auth/fetchMe',
+  async (_, { rejectWithValue }) => {
+    try {
+      const res = await api.get('/auth/me', { skipGlobalError: true })
+      return res.data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data ?? { message: 'Network error' })
     }
-
+  }
 )
-export const logout = createAsyncThunk(
-    'auth/logout',
-    async () => {
-        await api.post("auth/logout")
-    }
 
+export const logout = createAsyncThunk('auth/logout', async () => {
+  await api.post('/auth/logout', null, { skipGlobalError: true })
+})
+
+export const updateProfile = createAsyncThunk(
+  'auth/updateProfile',
+  async (values, { rejectWithValue }) => {
+    try {
+      await api.put('/auth/profile', values)
+      const res = await api.get('/auth/me', { skipGlobalError: true })
+      return res.data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data ?? { message: 'Network error' })
+    }
+  }
+)
+
+export const changePassword = createAsyncThunk(
+  'auth/changePassword',
+  async (values, { rejectWithValue }) => {
+    try {
+      const res = await api.put('/auth/password', values)
+      return res.data.message
+    } catch (err) {
+      return rejectWithValue(err.response?.data ?? { message: 'Network error' })
+    }
+  }
 )
 
 const authSlice = createSlice({
-    name: 'auth',
-    initialState: {
-        user: null,
-        isInitailized: false,
-        status: 'idle',
-        error: null
+  name: 'auth',
+  initialState: {
+    user: null,
+    isInitialized: false,
+    status: 'idle',
+    error: null,
+  },
+  reducers: {
+    sessionExpired(state) {
+      state.user = null
     },
-    reducers: {},
-    extraReducers: (builder) => {
-        builder
-            //login
-            .addCase(login.pending, (state) => {
-                state.status = 'loading',
-                    state.error = null
-            })
-            .addCase(login.fulfilled, (state, action) => {
-                state.status = 'idle',
-                    state.user = action.payload,
-                    state.isInitailized = true
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(login.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(login.fulfilled, (state, action) => {
+        state.status = 'idle'
+        state.user = action.payload
+        state.isInitialized = true
+      })
+      .addCase(login.rejected, (state, action) => {
+        state.status = 'idle'
+        state.error = action.payload
+      })
 
-            })
-            .addCase(login.rejected, (state, action) => {
-                state.status = 'idle',
-                    state.error = action.payload
+      .addCase(fetchMe.fulfilled, (state, action) => {
+        state.user = action.payload
+        state.isInitialized = true
+      })
+      .addCase(fetchMe.rejected, (state,action) => {
+          console.log('fetchMe rejected:', action)
+        state.user = null
+        state.isInitialized = true
+      })
 
+      .addCase(updateProfile.fulfilled, (state, action) => {
+        state.user = action.payload
+      })
 
-            })
-            //fetchme
-            .addCase(fetchMe.fulfilled, (state, action) => {
-                state.user = action.payload,
-                    state.isInitailized = true
-
-
-            })
-            .addCase(fetchMe.rejected, (state) => {
-                state.user = null,
-                    state.isInitailized = true
-
-
-            })
-            //logout
-            .addCase(logout.fulfilled, (state) => {
-                state.user = null
-            })
-            .addCase(logout.rejected, (state) => {
-                state.user = null
-            })
-
-    }
+      .addCase(logout.fulfilled, (state) => {
+        state.user = null
+      })
+      .addCase(logout.rejected, (state) => {
+        state.user = null
+      })
+  },
 })
+
+export const { sessionExpired } = authSlice.actions
 export default authSlice.reducer
 
 export const selectUser = (state) => state.auth.user

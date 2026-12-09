@@ -1,15 +1,25 @@
-import { StrictMode } from 'react'
+
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { Provider } from 'react-redux'
-import { store } from './store.js'
 
+import { Toaster } from 'react-hot-toast'
+import { setUnauthorizedHandler } from './lib/axios.js'
+import { store } from './store.js'
+import { sessionExpired } from '../features/auth/authSlice.js'
+import { baseApi } from '../features/api/baseApi.js'
+
+
+setUnauthorizedHandler(() => {
+  store.dispatch(sessionExpired())
+  store.dispatch(baseApi.util.resetApiState())
+})
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
 
-
     <App />
+ <Toaster position="top-right" />
   </Provider>
 
 )
