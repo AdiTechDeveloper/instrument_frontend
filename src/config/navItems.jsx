@@ -1,9 +1,27 @@
-export const navItems = [
-  { label: 'Dashboard', to: '/', permission: null },
-  { label: 'Manufacturers', to: '/manufacturers', permission: 'manufacturers.view' },
-  { label: 'Categories', to: '/categories', permission: 'categories.view' },
-  { label: 'Subcategories', to: '/subcategories', permission: 'subcategories.view' },
-  { label: 'Products', to: '/products', permission: 'products.view' },
-  { label: 'Hospitals', to: '/hospitals', permission: 'hospitals.view' },
-  { label: 'Doctors', to: '/doctors', permission: 'doctors.view' },
+import {
+  LayoutDashboard,
+  Factory,
+  Tags,
+  Layers,
+  Package,
+  Building2,
+  Stethoscope,
+} from 'lucide-react'
+
+export const navGroups = [
+  {
+    title: null,
+    items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard, permission: null }],
+  },
+  {
+    title: 'Master data',
+    items: [
+      { label: 'Manufacturers', to: '/manufacturers', icon: Factory, permission: 'manufacturers.view' },
+      { label: 'Categories', to: '/categories', icon: Tags, permission: 'categories.view' },
+      { label: 'Subcategories', to: '/subcategories', icon: Layers, permission: 'subcategories.view' },
+      { label: 'Products', to: '/products', icon: Package, permission: 'products.view' },
+      { label: 'Hospitals', to: '/hospitals', icon: Building2, permission: 'hospitals.view' },
+      { label: 'Doctors', to: '/doctors', icon: Stethoscope, permission: 'doctors.view' },
+    ],
+  },
 ]

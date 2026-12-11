@@ -8,6 +8,7 @@ import usePermission from '../hooks/usePermission'
 import useDebounce from '../hooks/useDebounce'
 import Pagination from '../componenets/ui/Pagination'
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
+import StatusBadge from '../componenets/ui/StatusBadge'
 import CategoryFormModal from '../componenets/categories/CategoryFormModal'
 
 
@@ -69,28 +70,28 @@ export default function CategoriesPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Categories</h1>
+        <h1 className="page-title">Categories</h1>
         {can('categories.create') && (
-          <button onClick={() => setFormModal({})} className="rounded bg-blue-600 px-4 py-2 text-white">
+          <button onClick={() => setFormModal({})} className="btn btn-primary">
             Add category
           </button>
         )}
       </div>
 
-      <div className="rounded-lg bg-white shadow">
+      <div className="card">
         <div className="border-b p-4">
           <input
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
             maxLength={100}
             placeholder="Search by category name"
-            className="w-full max-w-sm rounded border px-3 py-2 text-sm"
+            className="input max-w-sm"
           />
         </div>
 
         <div className="overflow-x-auto">
-          <table className={`w-full text-left text-sm ${isFetching ? 'opacity-60' : ''}`}>
-            <thead className="bg-gray-50 text-gray-600">
+          <table className={`data-table ${isFetching ? 'opacity-60' : ''}`}>
+            <thead>
               <tr>
                 <th className="cursor-pointer px-4 py-3" onClick={toggleSort}>
                   Name {direction === 'asc' ? '↑' : '↓'}
@@ -114,7 +115,7 @@ export default function CategoriesPage() {
                 <tr>
                   <td colSpan={colSpan} className="px-4 py-8 text-center">
                     <p className="text-red-600">Could not load categories.</p>
-                    <button onClick={refetch} className="mt-2 rounded border px-3 py-1">
+                    <button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">
                       Retry
                     </button>
                   </td>
@@ -136,23 +137,17 @@ export default function CategoriesPage() {
                     {c.description || '-'}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs ${
-                        c.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'
-                      }`}
-                    >
-                      {c.is_active ? 'Active' : 'Inactive'}
-                    </span>
+                    <StatusBadge active={c.is_active} />
                   </td>
                   {showActions && (
                     <td className="space-x-3 px-4 py-3 text-right">
                       {can('categories.update') && (
-                        <button onClick={() => setFormModal({ category: c })} className="text-blue-600">
+                        <button onClick={() => setFormModal({ category: c })} className="link-action">
                           Edit
                         </button>
                       )}
                       {can('categories.delete') && (
-                        <button onClick={() => setDeleteTarget(c)} className="text-red-600">
+                        <button onClick={() => setDeleteTarget(c)} className="link-danger">
                           Delete
                         </button>
                       )}

@@ -22,7 +22,7 @@ export default function FormTextarea({ label, error, registration, maxLength, ro
       <textarea
         rows={rows}
         maxLength={maxLength}
-        className={`w-full rounded border px-3 py-2 ${error ? 'border-red-500' : ''}`}
+        className={`input ${error ? 'input-error' : ''}`}
         {...registration}
         onChange={handleChange}
         ref={(el) => {

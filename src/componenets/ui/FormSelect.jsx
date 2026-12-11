@@ -3,7 +3,7 @@ export default function FormSelect({ label, error, registration, options, ...res
     <div>
       <label className="mb-1 block text-sm font-medium">{label}</label>
       <select
-        className={`w-full rounded border bg-white px-3 py-2 ${error ? 'border-red-500' : ''}`}
+        className={`input ${error ? 'input-error' : ''}`}
         {...registration}
         {...rest}
       >

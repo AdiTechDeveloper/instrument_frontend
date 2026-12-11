@@ -6,7 +6,7 @@ export default function RequirePermission({ permission, children }) {
 
   if (!can(permission)) {
     return (
-      <div className="rounded-lg bg-white p-6 shadow">
+      <div className="card p-6">
         <h1 className="text-xl font-semibold">403 - Access denied</h1>
         <p className="mt-1 text-gray-600">You don't have permission to view this page.</p>
       </div>

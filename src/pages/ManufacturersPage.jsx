@@ -6,6 +6,7 @@ import { useDeleteManufacturerMutation, useGetManufacturersQuery } from '../../f
 import Pagination from '../componenets/ui/Pagination'
 
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
+import StatusBadge from '../componenets/ui/StatusBadge'
 import ManufacturerFormModal from '../componenets/manufacturers/ManufacturerFormModal'
 
 
@@ -73,28 +74,28 @@ export default function ManufacturersPage() {
     return (
         <div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold">Manufacturers</h1>
+                <h1 className="page-title">Manufacturers</h1>
                 {can('manufacturers.create') && (
-                    <button onClick={() => setFormModal({})} className="rounded bg-blue-600 px-4 py-2 text-white">
+                    <button onClick={() => setFormModal({})} className="btn btn-primary">
                         Add manufacturer
                     </button>
                 )}
             </div>
 
-            <div className="rounded-lg bg-white shadow">
+            <div className="card">
                 <div className="border-b p-4">
                     <input
                         value={search}
                         onChange={(e) => handleSearch(e.target.value)}
                         maxLength={100}
                         placeholder="Search by name, country or contact person"
-                        className="w-full max-w-sm rounded border px-3 py-2 text-sm"
+                        className="input max-w-sm"
                     />
                 </div>
 
                 <div className="overflow-x-auto">
-                    <table className={`w-full text-left text-sm ${isFetching ? 'opacity-60' : ''}`}>
-                        <thead className="bg-gray-50 text-gray-600">
+                    <table className={`data-table ${isFetching ? 'opacity-60' : ''}`}>
+                        <thead>
                             <tr>
                                 <th className="cursor-pointer px-4 py-3" onClick={() => toggleSort('name')}>
                                     Name{arrow('name')}
@@ -123,7 +124,7 @@ export default function ManufacturersPage() {
                                 <tr>
                                     <td colSpan={7} className="px-4 py-8 text-center">
                                         <p className="text-red-600">Could not load manufacturers.</p>
-                                        <button onClick={refetch} className="mt-2 rounded border px-3 py-1">
+                                        <button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">
                                             Retry
                                         </button>
                                     </td>
@@ -146,22 +147,17 @@ export default function ManufacturersPage() {
                                     <td className="px-4 py-3">{m.contact_person || '-'}</td>
                                     <td className="px-4 py-3">{m.phone || '-'}</td>
                                     <td className="px-4 py-3">
-                                        <span
-                                            className={`rounded-full px-2 py-1 text-xs ${m.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'
-                                                }`}
-                                        >
-                                            {m.is_active ? 'Active' : 'Inactive'}
-                                        </span>
+                                        <StatusBadge active={m.is_active} />
                                     </td>
                                     {showActions && (
                                         <td className="space-x-3 px-4 py-3 text-right">
                                             {can('manufacturers.update') && (
-                                                <button onClick={() => setFormModal({ manufacturer: m })} className="text-blue-600">
+                                                <button onClick={() => setFormModal({ manufacturer: m })} className="link-action">
                                                     Edit
                                                 </button>
                                             )}
                                             {can('manufacturers.delete') && (
-                                                <button onClick={() => setDeleteTarget(m)} className="text-red-600">
+                                                <button onClick={() => setDeleteTarget(m)} className="link-danger">
                                                     Delete
                                                 </button>
                                             )}

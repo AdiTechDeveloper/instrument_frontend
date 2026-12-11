@@ -6,13 +6,14 @@ import useDebounce from '../hooks/useDebounce'
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
 import HospitalFormModal from '../componenets/hospitals/HospitalFormModal'
 import Pagination from '../componenets/ui/Pagination'
+import StatusBadge from '../componenets/ui/StatusBadge'
 import { useGetGstStatesQuery } from '../../features/gst/gstApi'
 import { useDeleteHospitalMutation, useGetHospitalsQuery } from '../../features/hospitals/hospitalsApi'
 
 
 const PER_PAGE = 15
 const EMPTY_FILTERS = { search: '', state_code: '', is_active: '' }
-const selectClass = 'rounded border bg-white px-3 py-2 text-sm'
+const selectClass = 'input w-auto'
 
 export default function HospitalsPage() {
   const { can } = usePermission()
@@ -91,22 +92,22 @@ export default function HospitalsPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Hospitals</h1>
+        <h1 className="page-title">Hospitals</h1>
         {can('hospitals.create') && (
-          <button onClick={() => setFormModal({})} className="rounded bg-blue-600 px-4 py-2 text-white">
+          <button onClick={() => setFormModal({})} className="btn btn-primary">
             Add hospital
           </button>
         )}
       </div>
 
-      <div className="rounded-lg bg-white shadow">
+      <div className="card">
         <div className="flex flex-wrap gap-3 border-b p-4">
           <input
             value={filters.search}
             onChange={(e) => setFilter('search', e.target.value)}
             maxLength={100}
             placeholder="Search name, city, GSTIN or contact"
-            className="w-full max-w-xs rounded border px-3 py-2 text-sm"
+            className="input max-w-xs"
           />
 
           <select
@@ -138,7 +139,7 @@ export default function HospitalsPage() {
                 setFilters(EMPTY_FILTERS)
                 setPage(1)
               }}
-              className="rounded border px-3 py-2 text-sm"
+              className="btn btn-secondary btn-sm"
             >
               Clear filters
             </button>
@@ -146,8 +147,8 @@ export default function HospitalsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className={`w-full text-left text-sm ${isFetching ? 'opacity-60' : ''}`}>
-            <thead className="bg-gray-50 text-gray-600">
+          <table className={`data-table ${isFetching ? 'opacity-60' : ''}`}>
+            <thead>
               <tr>
                 <th className="cursor-pointer whitespace-nowrap px-4 py-3" onClick={() => toggleSort('name')}>
                   Name{arrow('name')}
@@ -174,7 +175,7 @@ export default function HospitalsPage() {
                 <tr>
                   <td colSpan={colSpan} className="px-4 py-8 text-center">
                     <p className="text-red-600">Could not load hospitals.</p>
-                    <button onClick={refetch} className="mt-2 rounded border px-3 py-1">
+                    <button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">
                       Retry
                     </button>
                   </td>
@@ -207,23 +208,17 @@ export default function HospitalsPage() {
                     {h.phone && <div className="text-xs text-gray-500">{h.phone}</div>}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs ${
-                        h.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'
-                      }`}
-                    >
-                      {h.is_active ? 'Active' : 'Inactive'}
-                    </span>
+                    <StatusBadge active={h.is_active} />
                   </td>
                   {showActions && (
                     <td className="space-x-3 whitespace-nowrap px-4 py-3 text-right">
                       {can('hospitals.update') && (
-                        <button onClick={() => setFormModal({ hospital: h })} className="text-blue-600">
+                        <button onClick={() => setFormModal({ hospital: h })} className="link-action">
                           Edit
                         </button>
                       )}
                       {can('hospitals.delete') && (
-                        <button onClick={() => setDeleteTarget(h)} className="text-red-600">
+                        <button onClick={() => setDeleteTarget(h)} className="link-danger">
                           Delete
                         </button>
                       )}

@@ -54,9 +54,9 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 text-2xl font-semibold">Change password</h1>
+      <h1 className="mb-4 page-title">Change password</h1>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 rounded-lg bg-white p-6 shadow">
+      <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
         {success && (
           <div className="rounded bg-green-50 p-3 text-sm text-green-700">{success}</div>
         )}
@@ -86,7 +86,7 @@ export default function ChangePasswordPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+          className="btn btn-primary"
         >
           {isSubmitting ? 'Updating...' : 'Update password'}
         </button>

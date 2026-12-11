@@ -29,7 +29,7 @@ export default function FormCheckboxGroup({
         <span className="text-xs text-gray-500">
           {selected.size} selected
           {selected.size > 0 && (
-            <button type="button" onClick={() => onChange([])} className="ml-2 text-blue-600">
+            <button type="button" onClick={() => onChange([])} className="ml-2 link-action">
               Clear
             </button>
           )}

@@ -138,14 +138,14 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded border px-4 py-2 disabled:opacity-50"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+            className="btn btn-primary"
           >
             {isSubmitting ? 'Saving...' : isEdit ? 'Save changes' : 'Create'}
           </button>

@@ -1,1 +1,60 @@
-@import "tailwindcss"
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand color: sirf yahan badlo, poora app badal jayega */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+}
+
+@layer base {
+  /* Tailwind v4 mein default border dark hota hai, usse halka karte hain */
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: #e2e8f0;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
+
+@layer components {
+  .page-title { @apply text-2xl font-semibold tracking-tight text-slate-900; }
+  .card { @apply overflow-hidden rounded-xl border bg-white shadow-sm; }
+  .label { @apply text-sm font-medium text-slate-700; }
+
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none;
+  }
+  .input-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500/20; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .btn-primary { @apply bg-brand-600 text-white shadow-sm hover:bg-brand-700; }
+  .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+  .btn-danger { @apply bg-red-600 text-white shadow-sm hover:bg-red-700; }
+
+  .link-action { @apply font-medium text-brand-600 hover:text-brand-700 hover:underline; }
+  .link-danger { @apply font-medium text-red-600 hover:text-red-700 hover:underline; }
+
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .badge-green { @apply bg-emerald-50 text-emerald-700; }
+  .badge-gray { @apply bg-slate-100 text-slate-600; }
+  .badge-blue { @apply bg-sky-50 text-sky-700; }
+  .badge-purple { @apply bg-violet-50 text-violet-700; }
+
+  .data-table { @apply w-full text-left text-sm; }
+  .data-table thead { @apply bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase; }
+  .data-table tbody tr { @apply transition-colors hover:bg-slate-50/70; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96) translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-pop { animation: pop-in 0.15s ease-out; }
