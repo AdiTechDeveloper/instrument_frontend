@@ -3,7 +3,7 @@
 Ye file project ka single reference hai. Backend ya frontend mein kuch bhi naya bane, yahan update karte raho.
 
 **Last updated:** 2026-12-12
-**Status:** M1 aur M2 complete. Auth, forgot/reset, first-login password, Users, permissions; saare masters (manufacturers + short code, categories, subcategories, products, hospitals + OT contact, doctors, repair vendors), company Settings, delivery channels. Agla: M3 (core database + status engine).
+**Status:** M1, M2 aur M3 complete. Auth, forgot/reset, first-login password, Users, permissions; saare masters (manufacturers + short code, categories, subcategories, products, hospitals + OT contact, doctors, repair vendors), company Settings, delivery channels. M3: saari core tables, models, `UnitStatus` enum aur `UnitStatusService` (sirf backend, abhi koi API/UI nahi). Agla: M4 (inward: purchase, units, labels, stock, repair-in).
 
 ---
 
@@ -65,6 +65,19 @@ Badalne ke baad `php artisan config:clear`.
 | Settings | `GET /settings` (`settings.view`), `PUT /settings` (`settings.update`) | Done (`/settings`) |
 | Delivery channels | `GET /delivery-channels` (fixed enum) | API hook ready (`useGetDeliveryChannelsQuery`), UI M5 mein |
 | Users management | `GET/POST /users`, `GET/PUT /users/{id}` (no delete, sirf deactivate), `GET /users/options`, `GET /access-options` | Done (`/users`) |
+
+### M3 core: status engine (M4 se aage sab isi par)
+
+- Tables aur poora status map backend `docs/API.md` ke "Core data model (M3)" section mein hain. Setup aur poora project flow dono repos ke `README.md` mein.
+- **Unit ka status sirf `UnitStatusService` badalta hai.** `Unit` model khud rokta hai: service ke bahar status save karoge to `LogicException`.
+  - Naya unit: `register()` (purchase = own + in_stock; repair-in = customer + under_repair + owner hospital).
+  - Badlav: `transition($unit, $to, $movement, $note)`. Galat move par `InvalidUnitTransition` (API par 422 message).
+  - Har badlav `unit_events` mein: kisne, kab, kahan se, kahan, kaunsa movement, unit kiske paas tha.
+- Holder apne aap: office (in_stock, reserved, under_repair, returned), hospital (sold, demo, standby, emergency, repaired_delivered: movement ka hospital), vendor (with_vendor: movement ka vendor). Transit mein pichhla holder.
+- Sale hote hi unit customer ki (owner = sale wala hospital). Repair ke liye wapas aaye to repair stock mein.
+- Delivery fail: `out_for_delivery` se seedha `in_stock` (own) / `reserved` / `under_repair`.
+- Accessories alag cheez nahi: `batch` type ke product ka ek `batch_stocks` row, quantity ke saath. Batch number/expiry nahi.
+- Galat scan undo (`units.status_reverse`) M5 mein; `unit_events.is_reversal` column taiyaar hai.
 
 ### M2 masters: zaroori baatein
 
@@ -261,7 +274,7 @@ Subcategories, products, hospitals, doctors sab isi tareeke se banenge.
 ## 9. Dhyan dene wali baatein (confirm karna baaki)
 
 - **Paginated response shape:** frontend `{ data: [...], meta: { current_page, last_page, from, to, total } }` maan kar chalta hai (Laravel ka standard). Network tab mein ek baar confirm kar lo.
-- **Backend max lengths:** README mein sirf ye likhi hain: manufacturer name 150, country 80, phone 30, category name 120, description 500, profile name 2-120, profile email 150, profile phone 30. Manufacturer ke contact person (150), email (150), website (255), address (500) aur password ki limits frontend mein **andaze** se hain. Backend Form Request files dekh kar match kar lo.
+- **Backend max lengths:** API docs (`docs/API.md`) mein sirf ye likhi hain: manufacturer name 150, country 80, phone 30, category name 120, description 500, profile name 2-120, profile email 150, profile phone 30. Manufacturer ke contact person (150), email (150), website (255), address (500) aur password ki limits frontend mein **andaze** se hain. Backend Form Request files dekh kar match kar lo.
 - Phone mein kam se kam 7 digits ka rule frontend ka apna hai.
 - Password minimum 8 characters frontend ka andaza hai, asli rule backend ka hai.
 
@@ -281,6 +294,8 @@ Subcategories, products, hospitals, doctors sab isi tareeke se banenge.
 | 2026-12-08 | Categories (same pattern) |
 | 2026-12-09 | Subcategories, Products, Hospitals (GST), Doctors |
 | 2026-12-12 | M1: Users page, forgot/reset password pages, `must_change_password` (backend + redirect), naye permission modules + special permissions, backend tests (`tests/Feature/UserAccessTest.php`) |
+| 2026-12-12 | Dono repos ke README naye sire se: project flow, setup, architecture. Backend API reference `docs/API.md` mein shift. `.env.example` mein setup keys add, public APP_KEY hataya |
+| 2026-12-12 | M3: core tables (purchases, units, batch stock, movements, standby cases, dispatches, OTP, unit events, invoices, warranties, messages, reminders, serial/document sequences), enums, `UnitStatusService`. Tests `tests/Feature/UnitStatusServiceTest.php` (har from/to pair) |
 | 2026-12-12 | M2: manufacturer short_code, repair vendors (identity hiding), hospital OT contact, Settings page, delivery channels enum. Backend tests `tests/Feature/MastersCompletionTest.php`. `CrudService` mein `searchableColumns()`, `sortableColumns()`, `$labelColumn` hooks |
 
 ---
@@ -291,7 +306,8 @@ Subcategories, products, hospitals, doctors sab isi tareeke se banenge.
 - [x] Users management + role/permission assign (M1)
 - [x] Forgot / reset password, first-login password change (M1)
 - [x] M2: masters completion (manufacturer short_code, vendors, hospital OT contact, settings, delivery channels)
-- [ ] M3: core database + status engine
+- [x] M3: core database + status engine
+- [ ] M4: inward (purchase, units, QR labels, stock, repair-in)
 - [ ] Dashboard par asli data (abhi sirf welcome message)
 - [ ] 404 page (abhi unknown URL `/` par redirect hota hai)
 - [ ] Error boundary
