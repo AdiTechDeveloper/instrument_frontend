@@ -99,6 +99,11 @@ const authSlice = createSlice({
         state.user = action.payload
       })
 
+      // Backend ne flag false kar diya, to first-login wala redirect band
+      .addCase(changePassword.fulfilled, (state) => {
+        if (state.user) state.user.must_change_password = false
+      })
+
       .addCase(logout.fulfilled, (state) => {
         state.user = null
       })

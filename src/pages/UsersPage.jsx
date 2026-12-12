@@ -204,6 +204,11 @@ export default function UsersPage() {
                     <td className="px-4 py-3 font-medium">
                       {u.name}
                       {isSelf && <span className="badge badge-gray ml-2">You</span>}
+                      {u.must_change_password && (
+                        <span className="badge badge-gray ml-2" title="User has not set their own password yet">
+                          Temp password
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{u.email}</td>
                     <td className="px-4 py-3">

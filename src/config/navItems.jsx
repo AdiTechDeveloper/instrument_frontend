@@ -7,6 +7,8 @@ import {
   Building2,
   Stethoscope,
   Users,
+  Wrench,
+  Settings,
 } from "lucide-react";
 
 export const navGroups = [
@@ -20,6 +22,7 @@ export const navGroups = [
     title: "Administration",
     items: [
       { label: "Users", to: "/users", icon: Users, permission: "users.view" },
+      { label: "Settings", to: "/settings", icon: Settings, permission: "settings.view" },
     ],
   },
   {
@@ -60,6 +63,12 @@ export const navGroups = [
         to: "/doctors",
         icon: Stethoscope,
         permission: "doctors.view",
+      },
+      {
+        label: "Repair vendors",
+        to: "/vendors",
+        icon: Wrench,
+        permission: "vendors.view",
       },
     ],
   },

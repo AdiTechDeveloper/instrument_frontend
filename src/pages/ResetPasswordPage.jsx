@@ -11,6 +11,8 @@ import { Loader2, LinkIcon } from 'lucide-react'
 import FormField from '../componenets/ui/FormField'
 import AuthLayout from '../componenets/layout/AuthLayout'
 import { sessionExpired } from '../../features/auth/authSlice'
+import { baseApi } from '../../features/api/baseApi'
+import { api, csrf } from '../lib/axios'
 
 // Backend rule: kam se kam 8 character, ek letter aur ek number
 const schema = z

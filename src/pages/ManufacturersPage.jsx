@@ -88,7 +88,7 @@ export default function ManufacturersPage() {
                         value={search}
                         onChange={(e) => handleSearch(e.target.value)}
                         maxLength={100}
-                        placeholder="Search by name, country or contact person"
+                        placeholder="Search by name, code, country or contact person"
                         className="input max-w-sm"
                     />
                 </div>
@@ -99,6 +99,9 @@ export default function ManufacturersPage() {
                             <tr>
                                 <th className="cursor-pointer px-4 py-3" onClick={() => toggleSort('name')}>
                                     Name{arrow('name')}
+                                </th>
+                                <th className="cursor-pointer px-4 py-3" onClick={() => toggleSort('short_code')}>
+                                    Code{arrow('short_code')}
                                 </th>
                                 <th className="cursor-pointer px-4 py-3" onClick={() => toggleSort('country')}>
                                     Country{arrow('country')}
@@ -114,7 +117,7 @@ export default function ManufacturersPage() {
                         <tbody>
                             {isLoading && (
                                 <tr>
-                                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                                    <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
                                         Loading...
                                     </td>
                                 </tr>
@@ -122,7 +125,7 @@ export default function ManufacturersPage() {
 
                             {isError && (
                                 <tr>
-                                    <td colSpan={7} className="px-4 py-8 text-center">
+                                    <td colSpan={8} className="px-4 py-8 text-center">
                                         <p className="text-red-600">Could not load manufacturers.</p>
                                         <button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">
                                             Retry
@@ -133,7 +136,7 @@ export default function ManufacturersPage() {
 
                             {!isLoading && !isError && rows.length === 0 && (
                                 <tr>
-                                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                                    <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
                                         {debouncedSearch ? 'No manufacturers match your search.' : 'No manufacturers yet.'}
                                     </td>
                                 </tr>
@@ -142,6 +145,7 @@ export default function ManufacturersPage() {
                             {rows.map((m) => (
                                 <tr key={m.id} className="border-t">
                                     <td className="px-4 py-3 font-medium">{m.name}</td>
+                                    <td className="px-4 py-3 font-mono text-xs">{m.short_code}</td>
                                     <td className="px-4 py-3">{m.country}</td>
                                     <td className="px-4 py-3">{m.default_currency}</td>
                                     <td className="px-4 py-3">{m.contact_person || '-'}</td>

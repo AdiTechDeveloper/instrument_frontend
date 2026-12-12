@@ -39,6 +39,16 @@ export const filters = {
   fn: (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ''),
   message: 'GSTIN has only capital letters and numbers',
 },
+// Manufacturer short code: sirf capital letters (chhote khud capital ho jate hain)
+shortCode: {
+  fn: (v) => v.toUpperCase().replace(/[^A-Z]/g, ''),
+  message: 'Only letters A-Z are allowed',
+},
+// Document prefix (INV, PRO...): capital letters aur digits
+prefix: {
+  fn: (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+  message: 'Only letters and numbers are allowed',
+},
 regNo: {
   fn: (v) => v.replace(/[^A-Za-z0-9\-/.]/g, ''),
   message: 'Only letters, numbers and - / . are allowed',

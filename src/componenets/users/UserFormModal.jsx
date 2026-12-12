@@ -177,6 +177,7 @@ function UserForm({ user, access, onClose }) {
             render={({ field }) => (
               <PermissionPicker
                 modules={access.modules}
+                special={access.special ?? []}
                 rolePermissions={rolePermissions}
                 value={field.value}
                 onChange={field.onChange}

@@ -33,6 +33,8 @@ const schema = z
     contact_person: optionalString('Contact person', 150),
     phone: phoneField(30),
     email: optionalEmail(150),
+    ot_contact_name: optionalString('OT contact name', 120),
+    ot_contact_phone: phoneField(30),
     is_active: z.boolean(),
   })
   // GSTIN ke pehle 2 digit state code se match hone chahiye
@@ -43,6 +45,13 @@ const schema = z
         path: ['gstin'],
         message: 'First 2 digits of GSTIN must match the selected state code',
       })
+    }
+    // OT contact ka naam aur phone saath mein (phone delivery ka 2nd OTP number hai)
+    if (v.ot_contact_phone && !v.ot_contact_name) {
+      ctx.addIssue({ code: 'custom', path: ['ot_contact_name'], message: 'Enter the OT contact name' })
+    }
+    if (v.ot_contact_name && !v.ot_contact_phone) {
+      ctx.addIssue({ code: 'custom', path: ['ot_contact_phone'], message: 'Enter the OT contact phone' })
     }
   })
 
@@ -87,6 +96,8 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
       contact_person: hospital?.contact_person ?? '',
       phone: hospital?.phone ?? '',
       email: hospital?.email ?? '',
+      ot_contact_name: hospital?.ot_contact_name ?? '',
+      ot_contact_phone: hospital?.ot_contact_phone ?? '',
       is_active: hospital?.is_active ?? true,
     },
   })
@@ -166,6 +177,29 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
             filter="email"
             maxLength={150}
           />
+        </div>
+
+        <div>
+          <p className="label mb-1">OT contact (optional)</p>
+          <p className="mb-2 text-xs text-slate-500">
+            Delivery par OTP doctor ke phone ke saath is number par bhi jayega.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="OT contact name"
+              registration={register('ot_contact_name')}
+              error={errors.ot_contact_name}
+              filter="name"
+              maxLength={120}
+            />
+            <FormField
+              label="OT contact phone"
+              registration={register('ot_contact_phone')}
+              error={errors.ot_contact_phone}
+              filter="phone"
+              maxLength={30}
+            />
+          </div>
         </div>
 
         <FormCheckbox label="Active" registration={register('is_active')} />

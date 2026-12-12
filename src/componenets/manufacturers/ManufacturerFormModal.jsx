@@ -24,6 +24,10 @@ const CURRENCIES = ['INR', 'USD', 'EUR', 'JPY', 'GBP']
 
 const schema = z.object({
   name: requiredString('Name', 150),
+  short_code: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{2,6}$/, 'Short code must be 2 to 6 capital letters'),
   country: nameField('Country', 80),
   default_currency: z.enum(CURRENCIES, { message: 'Select a currency' }),
   contact_person: optionalString('Contact person', 150),
@@ -49,6 +53,7 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
     resolver: zodResolver(schema),
     defaultValues: {
       name: manufacturer?.name ?? '',
+      short_code: manufacturer?.short_code ?? '',
       country: manufacturer?.country ?? '',
       default_currency: manufacturer?.default_currency ?? 'INR',
       contact_person: manufacturer?.contact_person ?? '',
@@ -81,6 +86,14 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Name" registration={register('name')} error={errors.name} maxLength={150} />
+          <FormField
+            label="Short code"
+            registration={register('short_code')}
+            error={errors.short_code}
+            filter="shortCode"
+            maxLength={6}
+            placeholder="e.g. OCUL (used in unit serial numbers)"
+          />
           <FormField
             label="Country"
             registration={register('country')}

@@ -14,6 +14,8 @@ import ProductsPage from "../pages/ProductsPage";
 import HospitalsPage from "../pages/HospitalsPage";
 import DoctorsPage from "../pages/DoctorsPage";
 import UsersPage from "../pages/UsersPage";
+import VendorsPage from "../pages/VendorsPage";
+import SettingsPage from "../pages/SettingsPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
 
@@ -81,6 +83,22 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission="doctors.view">
                 <DoctorsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "/vendors",
+            element: (
+              <RequirePermission permission="vendors.view">
+                <VendorsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "/settings",
+            element: (
+              <RequirePermission permission="settings.view">
+                <SettingsPage />
               </RequirePermission>
             ),
           },

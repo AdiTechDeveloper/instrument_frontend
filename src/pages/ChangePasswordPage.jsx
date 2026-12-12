@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { changePassword } from  '../../features/auth/authSlice'
 import FormField from '../componenets/ui/FormField'
 
@@ -10,7 +12,12 @@ import FormField from '../componenets/ui/FormField'
 const schema = z
   .object({
     current_password: z.string().min(1, 'Current password is required'),
-    password: z.string().min(8, 'New password must be at least 8 characters'),
+    // Backend rule: kam se kam 8 character, ek letter aur ek number
+    password: z
+      .string()
+      .min(8, 'New password must be at least 8 characters')
+      .regex(/[A-Za-z]/, 'Password must contain at least one letter')
+      .regex(/\d/, 'Password must contain at least one number'),
     password_confirmation: z.string().min(1, 'Please confirm the new password'),
   })
   .refine((v) => v.password === v.password_confirmation, {
@@ -24,7 +31,10 @@ const schema = z
 
 export default function ChangePasswordPage() {
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const [success, setSuccess] = useState('')
+  // Admin ka diya password hai: pehle apna password rakhna zaroori
+  const mustChange = useSelector((state) => state.auth.user?.must_change_password)
 
   const {
     register,
@@ -38,6 +48,11 @@ export default function ChangePasswordPage() {
     setSuccess('')
     try {
       const message = await dispatch(changePassword(values)).unwrap()
+      if (mustChange) {
+        toast.success('Password set. Welcome!')
+        navigate('/', { replace: true })
+        return
+      }
       setSuccess(message || 'Your password was changed.')
       reset()   // password fields saaf
     } catch (payload) {
@@ -54,7 +69,14 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 page-title">Change password</h1>
+      <h1 className="mb-4 page-title">{mustChange ? 'Set your password' : 'Change password'}</h1>
+
+      {mustChange && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Your account was set up with a temporary password. Please choose your own password to continue.
+          Use the temporary password as the current password.
+        </div>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
         {success && (

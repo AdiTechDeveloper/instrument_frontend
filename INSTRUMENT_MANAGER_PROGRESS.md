@@ -2,8 +2,8 @@
 
 Ye file project ka single reference hai. Backend ya frontend mein kuch bhi naya bane, yahan update karte raho.
 
-**Last updated:** 2026-12-08
-**Status:** Auth, layout, profile, change password, Manufacturers aur Categories (frontend + backend) complete.
+**Last updated:** 2026-12-12
+**Status:** M1 aur M2 complete. Auth, forgot/reset, first-login password, Users, permissions; saare masters (manufacturers + short code, categories, subcategories, products, hospitals + OT contact, doctors, repair vendors), company Settings, delivery channels. Agla: M3 (core database + status engine).
 
 ---
 
@@ -12,7 +12,7 @@ Ye file project ka single reference hai. Backend ya frontend mein kuch bhi naya 
 | Part | Tech | Folder |
 |---|---|---|
 | Backend API | Laravel 12, Sanctum (cookie/session auth), Spatie Permission, MySQL | `instrument-manager-api/` |
-| Frontend | Vite + React (JavaScript), Redux Toolkit + RTK Query, React Router, Tailwind CSS | `instrument-manager-web/` |
+| Frontend | Vite + React (JavaScript), Redux Toolkit + RTK Query, React Router, Tailwind CSS | `instrument_frontend/` |
 
 API base URL (local): `http://127.0.0.1:8000/api/v1`
 Frontend (local): `http://localhost:5173`
@@ -54,23 +54,56 @@ Badalne ke baad `php artisan config:clear`.
 | Module | Endpoints | Frontend |
 |---|---|---|
 | Auth | `POST auth/login`, `GET auth/me`, `POST auth/logout`, `PUT auth/profile`, `PUT auth/password` | Done |
-| Manufacturers | `GET/POST /manufacturers`, `GET/PUT/PATCH/DELETE /manufacturers/{id}`, `GET /manufacturers/options` | Done (list, create, edit, delete) |
-| Categories | `GET/POST /categories`, `GET/PUT/PATCH/DELETE /categories/{id}`, `GET /categories/options` | Done (list, create, edit, delete) |
-| Subcategories | Backend pending | Pending |
-| Products | Backend pending | Pending |
-| Hospitals | Backend pending | Pending |
-| Doctors | Backend pending | Pending |
-| Users management | Backend pending | Pending |
+| Forgot / reset password | `POST auth/forgot-password`, `POST auth/reset-password` (6 req/min) | Done (`/forgot-password`, `/reset-password`) |
+| Manufacturers | `GET/POST /manufacturers`, `GET/PUT/PATCH/DELETE /manufacturers/{id}`, `GET /manufacturers/options` | Done |
+| Categories | same pattern, `/categories` | Done |
+| Subcategories | same pattern, `/subcategories` | Done |
+| Products | same pattern, `/products` | Done |
+| Hospitals | same pattern, `/hospitals`, plus `GET /gst-states` | Done |
+| Doctors | same pattern, `/doctors` | Done |
+| Vendors (repair) | same pattern, `/vendors`. Identity hidden without `vendors.view_identity` | Done (`/vendors`) |
+| Settings | `GET /settings` (`settings.view`), `PUT /settings` (`settings.update`) | Done (`/settings`) |
+| Delivery channels | `GET /delivery-channels` (fixed enum) | API hook ready (`useGetDeliveryChannelsQuery`), UI M5 mein |
+| Users management | `GET/POST /users`, `GET/PUT /users/{id}` (no delete, sirf deactivate), `GET /users/options`, `GET /access-options` | Done (`/users`) |
 
-`/options` endpoints (dropdown ke liye `{ value, label }` list) frontend mein abhi use nahi hue. Products form mein manufacturer/category dropdown banate waqt kaam aayenge.
+### M2 masters: zaroori baatein
+
+- **Manufacturer `short_code`:** required, unique, 2-6 capital letters (`shortCode` filter). Unit serial numbers isi se shuru honge (`OCUL-2612-00001`, M4). Purane manufacturers ko migration ne naam se code de diya (oculus = OCUL, shivam = SHIV), form se badal sakte ho. M4 ke baad, jab units ban jayein, code badalna band karna padega.
+- **Vendors:** API `vendors.view_identity` ke bina `name, contact_person, phone, email, address, gstin` bhejti hi nahi. Response mein `identity_visible` flag aata hai.
+  - List/search/sort bina permission ke sirf alias par (warna real naam search karke alias pata chal jata).
+  - Create: `vendors.create` wala saari details bhar sakta hai (wo jaanta hi hai), lekin wapas sirf permission ke saath dikhti hain.
+  - Edit bina permission ke: form mein sirf alias + active; backend baaki fields ignore karta hai.
+  - `/vendors/options` ka label hamesha alias.
+  - Admin role ke paas `vendors.*` hai, lekin `view_identity` nahi. Super-admin ise user ko extra permission ke taur par deta hai.
+- **Hospital OT contact:** `ot_contact_name` + `ot_contact_phone`, dono optional lekin ek bharo to dusra bhi zaroori. Ye phone delivery OTP ka 2nd number hai (M5).
+- **Settings:** ek hi row (`Setting::current()` backend mein). Company (name, address, state, GSTIN, phone), 4 document prefixes (alag-alag hone chahiye), demo default days, reminder defaults (demo reminder days before, repeat every N days, warranty/AMC lead months). Bina `settings.update` ke page read-only dikhta hai.
+- **Delivery channels:** backend `App\Enums\DeliveryChannel` (in_house, rapido, porter, courier, other). Frontend list API se leta hai, hardcode nahi.
+
+### First-login password (`must_change_password`)
+
+- Admin naya user banaye ya kisi user ka password set kare: backend `must_change_password = true` karta hai.
+- User khud password badle (`PUT auth/password`) ya reset link se rakhe: `false`.
+- `/me` aur users list dono mein ye flag aata hai.
+- Frontend: `ProtectedRoutes` flag true hone par har route ko `/change-password` par bhej deta hai. Password badalte hi `authSlice` flag false karta hai aur user Dashboard par jata hai.
+- Users list mein aise user ke naam ke saath "Temp password" tag dikhta hai.
+- Ye sirf frontend redirect hai. Backend abhi baaki APIs ko block nahi karta.
 
 ### Roles and permissions
 
-- Roles: `super-admin` (sab kuch), `admin` (master data ki sab permissions, users ki nahi), `staff` (sirf `.view`).
-- Permission format: `<module>.<action>`, jaise `products.create`.
-- Actions: `view`, `create`, `update`, `delete`.
-- Modules: manufacturers, categories, subcategories, products, hospitals, doctors, users.
+Source of truth: backend `app/Support/Permissions.php`. Badalne ke baad `php artisan db:seed --class=RolesAndPermissionsSeeder`.
+
+- Permission format: `<module>.<action>`, jaise `products.create`. Actions: `view`, `create`, `update`, `delete`.
+- Master modules: manufacturers, categories, subcategories, products, hospitals, doctors, vendors.
+- Operation modules: purchases, units, stock, sales, demos, repairs, standby, emergencies, dispatches, returns, invoices.
+- Management modules: reports, settings. Aur `users`.
+- Special permissions (kisi role mein default nahi, super-admin extra permission ke taur par deta hai):
+  `vendors.view_identity`, `prices.view`, `units.scan`, `dispatches.otp_override`, `units.status_reverse`.
+- Roles:
+  - `super-admin`: sab kuch (Gate::before).
+  - `admin`: saare modules ki view/create/update/delete, lekin `users.*` aur special permissions nahi.
+  - `staff`: master + operation modules ka `.view`, plus `units.scan`. Reports/settings nahi.
 - `/me` response mein `permissions[]` aati hai (super-admin ke liye saari). Frontend isi se UI control karta hai.
+- `/access-options` deta hai: `roles` (admin, staff aur unki permissions), `modules` (CRUD permissions module-wise), `special` (`{ name, description }`). Users form ka `PermissionPicker` special ko alag section mein dikhata hai.
 
 ### List API query params (manufacturers, categories)
 
@@ -95,46 +128,37 @@ Badalne ke baad `php artisan config:clear`.
 `features/` folder `src/` ke **bahar** (project root par) hai. Isliye imports `../features/...` aur `../../src/lib/...` jaise hain.
 
 ```
-instrument-manager-web/
+instrument_frontend/
   features/
-    api/
-      baseApi.js                 RTK Query base (tags: Manufacturer, Category)
-    auth/
-      authSlice.js               login, fetchMe, logout, updateProfile, changePassword
-    manufacturers/
-      manufacturersApi.js        list/create/update/delete endpoints
-    categories/
-      categoriesApi.js
+    api/baseApi.js               RTK Query base (tags: Manufacturer, Category, Subcategory, Product, Hospital, Doctor, User)
+    auth/authSlice.js            login, fetchMe, logout, updateProfile, changePassword (+ must_change_password clear)
+    manufacturers/  categories/ (categoriesApi, subcategoriesApi)  products/  hospitals/  doctors/  gst/  users/
+    vendors/vendorsApi.js
+    settings/settingsApi.js      settings get/update + delivery channels
   src/
     main.jsx                     Provider, Toaster, 401 handler
     App.jsx                      fetchMe on start + isInitialized gate + RouterProvider
     store.js                     auth reducer + baseApi reducer/middleware
-    index.css                    @import "tailwindcss";
-    config/
-      navItems.js                sidebar menu + required permission
-    hooks/
-      usePermission.js           can('module.action')
-      useDebounce.js             search ke liye 400ms delay
-    lib/
-      axios.js                   axios instance, CSRF, global error interceptor
-      axiosBaseQuery.js          RTK Query ko axios se jodta hai
-      formErrors.js              applyServerErrors (422 -> form fields)
-      inputFilters.js            typing-time filters (digits, letters, phone, email...)
-      validators.js              shared zod rules
+    config/navItems.jsx          sidebar groups: Administration (Users, Settings), Master data (... Repair vendors)
+    hooks/                       usePermission (can('module.action')), useDebounce
+    lib/                         axios, axiosBaseQuery, formErrors, error, inputFilters, validators
     routes/
       routes.jsx                 createBrowserRouter
-      ProtectedRoute.jsx         login required
-      GuestRoute.jsx             sirf bina login wale (login page)
+      ProtectedRoutes.jsx        login required + must_change_password redirect
+      GuestsRoutes.jsx           sirf bina login wale (login, forgot-password)
       RequirePermission.jsx      page-level permission guard (403 screen)
-    components/
-      layout/  AppLayout, Sidebar, Topbar (profile dropdown)
-      ui/      FormField, FormSelect, FormCheckbox, FormTextarea,
-               Modal, ConfirmDialog, Pagination
-      manufacturers/  ManufacturerFormModal
-      categories/     CategoryFormModal
+                                 /reset-password public hai (email link login hone par bhi khule)
+    componenets/                 (spelling aisi hi hai, imports isi naam se)
+      layout/  AppLayout, AuthLayout, Sidebar, Topbar
+      ui/      FormField, FormSelect, FormCheckbox, FormCheckboxGroup, FormTextarea,
+               Modal, ConfirmDialog, Pagination, StatusBadge
+      <module>/  <Module>FormModal (manufacturers, categories, subcategories, products, hospitals, doctors)
+      vendors/ VendorFormModal (identity fields sirf create ya view_identity par)
+      users/   UserFormModal, PermissionPicker (CRUD grid + special permissions)
     pages/
-      LoginPage, DashboardPage, ProfilePage, ChangePasswordPage,
-      ManufacturersPage, CategoriesPage
+      LoginPage, ForgotPasswordPage, ResetPasswordPage, Dashboard, ProfilePage, ChangePasswordPage,
+      ManufacturersPage, CategoriesPage, SubcategoriesPage, ProductsPage, HospitalsPage, DoctorsPage,
+      VendorsPage, SettingsPage, UsersPage
 ```
 
 ### Packages
@@ -255,17 +279,23 @@ Subcategories, products, hospitals, doctors sab isi tareeke se banenge.
 | 2026-12-08 | Global toast, API error interceptor, input filters, shared validators |
 | 2026-12-08 | RTK Query setup, Manufacturers (list, search, sort, pagination, create, edit, delete) |
 | 2026-12-08 | Categories (same pattern) |
+| 2026-12-09 | Subcategories, Products, Hospitals (GST), Doctors |
+| 2026-12-12 | M1: Users page, forgot/reset password pages, `must_change_password` (backend + redirect), naye permission modules + special permissions, backend tests (`tests/Feature/UserAccessTest.php`) |
+| 2026-12-12 | M2: manufacturer short_code, repair vendors (identity hiding), hospital OT contact, Settings page, delivery channels enum. Backend tests `tests/Feature/MastersCompletionTest.php`. `CrudService` mein `searchableColumns()`, `sortableColumns()`, `$labelColumn` hooks |
 
 ---
 
 ## 11. Next steps / TODO
 
-- [ ] Backend: subcategories, products, hospitals, doctors endpoints, phir frontend (recipe section 6)
-- [ ] Backend: users management + role/permission assign, phir frontend `users` module
+- [x] Backend + frontend: subcategories, products, hospitals, doctors
+- [x] Users management + role/permission assign (M1)
+- [x] Forgot / reset password, first-login password change (M1)
+- [x] M2: masters completion (manufacturer short_code, vendors, hospital OT contact, settings, delivery channels)
+- [ ] M3: core database + status engine
 - [ ] Dashboard par asli data (abhi sirf welcome message)
 - [ ] 404 page (abhi unknown URL `/` par redirect hota hai)
 - [ ] Error boundary
-- [ ] ESLint check aur production build test (`npm run build`)
+- [ ] Lint warnings saaf karna (`npm run lint`). `npm run build` 2026-12-12 ko pass hua.
 - [ ] Deployment: frontend aur API ek hi top-level domain par, production `SANCTUM_STATEFUL_DOMAINS`
 - [ ] `ManufacturersPage` aur `CategoriesPage` ka common hissa (search/pagination/delete flow) generic table mein tab nikalna jab 3-4 modules ban jayein
 
