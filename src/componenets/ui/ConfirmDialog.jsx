@@ -4,6 +4,8 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Delete',
+  confirmClass = 'btn-danger',
+  loadingLabel = 'Deleting...',
   loading = false,
   onConfirm,
   onClose,
@@ -15,8 +17,8 @@ export default function ConfirmDialog({
         <button onClick={onClose} disabled={loading} className="btn btn-secondary">
           Cancel
         </button>
-        <button onClick={onConfirm} disabled={loading} className="btn btn-danger">
-          {loading ? 'Deleting...' : confirmLabel}
+        <button onClick={onConfirm} disabled={loading} className={`btn ${confirmClass}`}>
+          {loading ? loadingLabel : confirmLabel}
         </button>
       </div>
     </Modal>

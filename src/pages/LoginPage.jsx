@@ -1,32 +1,33 @@
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { useDispatch, useSelector } from 'react-redux'
-import { Loader2, Microscope } from 'lucide-react'
-import { login } from '../../features/auth/authSlice'
-import FormField from '../componenets/ui/FormField'
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useDispatch, useSelector } from "react-redux";
+import { Loader2, Microscope } from "lucide-react";
+import { login } from "../../features/auth/authSlice";
+import FormField from "../componenets/ui/FormField";
+import { Link } from "react-router-dom";
 
 const schema = z.object({
-  email: z.string().min(1, 'Email is required').email('Enter a valid email'),
-  password: z.string().min(1, 'Password is required'),
-})
+  email: z.string().min(1, "Email is required").email("Enter a valid email"),
+  password: z.string().min(1, "Password is required"),
+});
 
 export default function LoginPage() {
-  const dispatch = useDispatch()
-  const { status, error } = useSelector((state) => state.auth)
+  const dispatch = useDispatch();
+  const { status, error } = useSelector((state) => state.auth);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({ resolver: zodResolver(schema) })
+  } = useForm({ resolver: zodResolver(schema) });
 
   const onSubmit = (values) => {
-    dispatch(login(values))
-  }
+    dispatch(login(values));
+  };
 
-  const serverError = error?.errors?.email?.[0] || error?.message
-  const loading = status === 'loading'
+  const serverError = error?.errors?.email?.[0] || error?.message;
+  const loading = status === "loading";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-slate-100 p-4">
@@ -48,7 +49,7 @@ export default function LoginPage() {
 
           <FormField
             label="Email"
-            registration={register('email')}
+            registration={register("email")}
             error={errors.email}
             filter="email"
             maxLength={150}
@@ -57,16 +58,25 @@ export default function LoginPage() {
           <FormField
             label="Password"
             type="password"
-            registration={register('password')}
+            registration={register("password")}
             error={errors.password}
           />
+          <div className="-mt-1 text-right">
+            <Link to="/forgot-password" className="link-action text-sm">
+              Forgot password?
+            </Link>
+          </div>
 
-          <button type="submit" disabled={loading} className="btn btn-primary w-full">
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn btn-primary w-full"
+          >
             {loading && <Loader2 size={16} className="animate-spin" />}
-            {loading ? 'Signing in...' : 'Sign in'}
+            {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
       </div>
     </div>
-  )
+  );
 }
