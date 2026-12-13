@@ -1,0 +1,53 @@
+# Push to main -> lint + build -> upload dist/ to the subdomain folder on Hostinger.
+# Steps: instrument-manager-api/DEPLOY_HOSTINGER.md
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   SSH_HOST, SSH_PORT (65002 on Hostinger), SSH_USER, SSH_KEY (private key), WEB_DIR
+name: Deploy web app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      WEB_DIR: ${{ secrets.WEB_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+      - name: Check the .htaccess is in the build
+        run: test -f dist/.htaccess
+
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # laravel.php belongs to the API deploy; .well-known is used by the SSL certificate.
+      - name: Upload
+        run: |
+          rsync -rlptz --delete --chmod=D755,F644 \
+            --exclude 'laravel.php' --exclude '.well-known/' \
+            -e "ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT" \
+            dist/ "$SSH_USER@$SSH_HOST:$WEB_DIR/"
