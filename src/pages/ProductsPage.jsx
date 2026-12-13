@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
@@ -63,9 +63,9 @@ export default function ProductsPage() {
   const rows = data?.data ?? []
   const meta = data?.meta
 
-  useEffect(() => {
-    if (meta && rows.length === 0 && page > 1) setPage(meta.last_page || 1)
-  }, [meta, rows.length, page])
+  // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+  const lastPage = Math.max(1, meta?.last_page ?? 1)
+  if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
   // Koi bhi filter badle to pehle page se shuru. Category badle to subcategory filter reset.
   const setFilter = (key, value) => {

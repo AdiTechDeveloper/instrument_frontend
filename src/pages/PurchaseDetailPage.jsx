@@ -1,0 +1,142 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Printer } from 'lucide-react'
+
+import usePermission from '../hooks/usePermission'
+import { useGetPurchaseQuery } from '../../features/inventory/inventoryApi'
+import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
+import { formatDate, money, openFile } from '../lib/download'
+
+export default function PurchaseDetailPage() {
+  const { id } = useParams()
+  const { can } = usePermission()
+  const showCost = can('prices.view')
+  const [printing, setPrinting] = useState(null)
+
+  const { data, isLoading, isError, refetch } = useGetPurchaseQuery(id)
+  const p = data?.data
+
+  const print = async (key, url) => {
+    setPrinting(key)
+    try {
+      await openFile(url)
+    } catch {
+      // toast interceptor de chuka hai
+    } finally {
+      setPrinting(null)
+    }
+  }
+
+  if (isLoading) return <p className="text-slate-500">Loading...</p>
+  if (isError || !p) {
+    return (
+      <div className="card p-6">
+        <p className="text-red-600">Could not load this purchase.</p>
+        <button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">Retry</button>
+      </div>
+    )
+  }
+
+  const unitCount = p.items.reduce((n, i) => n + i.units.length, 0)
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link to="/purchases" className="text-sm text-slate-500 hover:underline">← Purchases</Link>
+          <h1 className="page-title">
+            {p.supplier_name} · {p.invoice_no}
+          </h1>
+        </div>
+        {unitCount > 0 && (
+          <button
+            onClick={() => print('all', `/purchases/${p.id}/labels`)}
+            disabled={printing !== null}
+            className="btn btn-primary"
+          >
+            <Printer size={16} /> {printing === 'all' ? 'Preparing...' : `Print all labels (${unitCount})`}
+          </button>
+        )}
+      </div>
+
+      <div className="card grid gap-4 p-5 text-sm sm:grid-cols-4">
+        <div>
+          <div className="text-slate-500">Invoice date</div>
+          <div className="font-medium">{formatDate(p.invoice_date)}</div>
+        </div>
+        <div>
+          <div className="text-slate-500">Entered by</div>
+          <div className="font-medium">{p.created_by ?? '-'}</div>
+        </div>
+        {showCost && (
+          <div>
+            <div className="text-slate-500">Total cost</div>
+            <div className="font-medium">{money(p.total_cost)}</div>
+          </div>
+        )}
+        {p.notes && (
+          <div className="sm:col-span-4">
+            <div className="text-slate-500">Notes</div>
+            <div className="whitespace-pre-line">{p.notes}</div>
+          </div>
+        )}
+      </div>
+
+      {p.items.map((item) => (
+        <div key={item.id} className="card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+            <div>
+              <span className="font-semibold">{item.product.name}</span>
+              <span className="ml-2 text-sm text-slate-500">
+                {item.product.model_number} · {item.product.manufacturer}
+              </span>
+            </div>
+            <div className="text-sm text-slate-600">
+              Qty {item.qty}
+              {showCost && (
+                <>
+                  {' '}× {money(item.unit_cost)} = <span className="font-medium">{money(item.line_total)}</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {item.product.type === 'batch' ? (
+            <p className="px-5 py-3 text-sm text-slate-500">Added to accessories stock.</p>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th className="px-5 py-2">Our serial</th>
+                  <th className="px-5 py-2">Manufacturer serial</th>
+                  <th className="px-5 py-2">Status</th>
+                  <th className="px-5 py-2 text-right">Label</th>
+                </tr>
+              </thead>
+              <tbody>
+                {item.units.map((u) => (
+                  <tr key={u.id} className="border-t">
+                    <td className="px-5 py-2 font-mono">
+                      <Link to={`/units/${u.id}`} className="link-action">{u.serial_no}</Link>
+                    </td>
+                    <td className="px-5 py-2 font-mono text-slate-600">{u.mfr_serial_no}</td>
+                    <td className="px-5 py-2"><UnitStatusBadge status={u.status} /></td>
+                    <td className="px-5 py-2 text-right">
+                      <button
+                        onClick={() => print(u.id, `/units/${u.id}/label`)}
+                        disabled={printing !== null}
+                        className="link-action"
+                      >
+                        {printing === u.id ? '...' : 'Print'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}

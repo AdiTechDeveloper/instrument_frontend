@@ -13,7 +13,6 @@ export default function App() {
 
 const isInitialized = useSelector((state) => state.auth.isInitialized)
   useEffect(() => {
-    console.log('App mounted, calling fetchMe')
     dispatch(fetchMe())
   }, [dispatch])
 

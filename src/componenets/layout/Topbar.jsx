@@ -1,14 +1,10 @@
-// import { useEffect, useRef, useState } from 'react'
-// import { Link } from 'react-router-dom'
-// import { useDispatch, useSelector } from 'react-redux'
-// import { baseApi } from '../../../features/api/baseApi'
-
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { ChevronDown, KeyRound, LogOut, Menu, User } from 'lucide-react'
 import { logout } from '../../../features/auth/authSlice'
 import { baseApi } from '../../../features/api/baseApi'
+import AlertsBell from './AlertsBell'
 
 export default function Topbar({ onMenuClick }) {
   const dispatch = useDispatch()
@@ -45,6 +41,8 @@ export default function Topbar({ onMenuClick }) {
       </button>
       <div className="hidden md:block" />
 
+      <div className="flex items-center gap-2">
+      <AlertsBell />
       <div className="relative" ref={ref}>
         <button
           onClick={() => setOpen((v) => !v)}
@@ -90,6 +88,7 @@ export default function Topbar({ onMenuClick }) {
             </div>
           </div>
         )}
+      </div>
       </div>
     </header>
   )

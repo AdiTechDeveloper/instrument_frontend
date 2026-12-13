@@ -3,7 +3,7 @@
 Ye file project ka single reference hai. Backend ya frontend mein kuch bhi naya bane, yahan update karte raho.
 
 **Last updated:** 2026-12-12
-**Status:** M1, M2 aur M3 complete. Auth, forgot/reset, first-login password, Users, permissions; saare masters (manufacturers + short code, categories, subcategories, products, hospitals + OT contact, doctors, repair vendors), company Settings, delivery channels. M3: saari core tables, models, `UnitStatus` enum aur `UnitStatusService` (sirf backend, abhi koi API/UI nahi). Agla: M4 (inward: purchase, units, labels, stock, repair-in).
+**Status:** M1 se M5 complete. Auth, forgot/reset, first-login password, Users, permissions; saare masters (manufacturers + short code, categories, subcategories, products, hospitals + OT contact, doctors, repair vendors), company Settings, delivery channels. M3: saari core tables, models, `UnitStatus` enum aur `UnitStatusService`. M4: purchase entry, unit serials + QR labels, Stock page (Own / Repair / Accessories), unit detail timeline, repair-in. M5: dispatch (deliver/pickup), OTP, My jobs, Scan page, returns, direct transfer, status reversal, demo data. Agla: M6 (invoices + sale).
 
 ---
 
@@ -65,6 +65,67 @@ Badalne ke baad `php artisan config:clear`.
 | Settings | `GET /settings` (`settings.view`), `PUT /settings` (`settings.update`) | Done (`/settings`) |
 | Delivery channels | `GET /delivery-channels` (fixed enum) | API hook ready (`useGetDeliveryChannelsQuery`), UI M5 mein |
 | Users management | `GET/POST /users`, `GET/PUT /users/{id}` (no delete, sirf deactivate), `GET /users/options`, `GET /access-options` | Done (`/users`) |
+
+### M5 dispatch, OTP, scan, returns
+
+- Har movement ka ek common page `/movements/:id` (lines + `MovementDispatches` panel: Deliver / Schedule pickup / Transfer). Repair detail par bhi yahi panel ("Send back to customer").
+- Dispatch: in-house = staff assign; rapido/porter/courier/other = tracking ref + kam se kam 1 proof photo. OTP numbers hospital OT contact + doctor se pehle se bhare, badal sakte ho.
+- Delivery banate hi unit `out_for_delivery`. OTP / override par: sale -> sold (movement band), demo/standby/emergency -> us status, repair-out -> with_vendor, repair-in -> repaired_delivered (band). Cancel = unit wapas (pichla status ya chuna hua).
+- OTP: 6 digit, hash, 10 min, 5 attempts, dono number par; resend 30 sec baad. Staff sirf apna in-house job; office (`dispatches.update`) koi bhi. Override = `dispatches.otp_override` + reason.
+- Messages: `App\Messaging\MessageChannel` interface, abhi `LogChannel` (message_logs, OTP masked; local mein laravel.log mein asli OTP). WhatsApp M9 mein. Texts `MessageService::DEFAULTS` / `message_templates`.
+- Pickup: OTP, "Mark collected" (staff ko pehle photo), ya Scan "Collect" -> `pickup_in_transit`. "Mark returned" / office "Received" -> `returned` (movement band jab sab lines wapas). Return check -> in_stock (sirf own) ya under_repair (note zaroori, repair-in khulta hai).
+- Bechi hui machine repair ke liye uthani ho: Unit page "Schedule pickup" ya Scan "Collect" -> naya `return` movement.
+- Direct transfer: demo/standby/emergency ka collected unit seedha hospital B; purana movement "transferred", naya `parent_movement_id` ke saath.
+- Undo: `units.status_reverse`, sirf aakhri badlav, reason ke saath `is_reversal` event. "Returned" undo karne par movement line/movement wapas khulta hai.
+- Demo data: `php artisan db:seed --class=DemoDataSeeder` (ek baar hi chalta hai). Staff: `staff.ravi@demo.local` / `staff.meena@demo.local`, password `Demo@12345`. Super admin ke "My jobs" mein bhi 2 kaam.
+
+### M8-M10: service, messages, dashboard
+
+- **Vendor repair** (`/vendor-repairs`, repairs.*): under-repair units (own in-stock bhi) vendor ko; "Received from vendor" (repaired / not). Customer machine apne repair-in par rehti hai. Repair invoice REP series repair page se.
+- **Standby** (`/standby`, standby.*): case = customer unit A + standby movements chain. Replace par purani unit `outcome=failed`, office aate hi under_repair. Close: A delivered + koi standby out nahi.
+- **Emergency** (`/emergencies`, emergencies.*): free, challan only, internal overdue alert, convert like demo (`OutwardService`).
+- Migration `2026_12_14_110000_add_m8_fields`. **Local MySQL par `php artisan migrate` baaki** (M7 aur M8 dono ke migrations).
+- **Reminders**: `php artisan reminders:send`, schedule daily 09:00. Production mein cron `schedule:run` (DEPLOY.md).
+- **WhatsApp**: `MESSAGING_DRIVER=whatsapp` + `WHATSAPP_*` (.env). Templates page par approved template name; params placeholder order mein.
+- **Ghanti**: `/alerts` live, har 60s. **Dashboard** `/dashboard`. **Reports** + Excel (`maatwebsite/excel` 3.1; isi ke saath `laravel/framework` 12.77 bhi aaya).
+- 404 page (signed-in unknown URL), `RouteError` + `ErrorBoundary`.
+- Windows par `composer install` "Could not delete ... vendor/composer/xxxx" de to: VS Code ke PHP language server (intelliphp / devsense) vendor lock karte hain. VS Code band karke dobara chalao.
+
+### M7 demos
+
+- Pages: `/demos` (tabs Active / Ending soon / Overdue / Closed / Cancelled / All), `/demos/new`, `/demos/:id`, `/demos/:id/convert`. Hooks `features/demos/demosApi.js` (tag `Demo`).
+- Demo banane ke liye bhi `prices.view` (proforma par price). Convert = `demos.update` + `sales.create` + `prices.view`.
+- Naye columns: `movements.reminder_days_before`, `movements.overdue_repeat_days`, `dispatches.unit_ids` (migration `2026_12_14_100000`). **Local MySQL par `php artisan migrate` chalana baaki** (M7 likhte waqt MySQL band tha).
+- Reminders `remindable` = movement. `PickupService::closeIfAllReturned` ab movement band hote hi uske saare reminders stop karta hai.
+- Partial return: pickup dispatch mein `unit_ids`; form mein 2+ units hon to checkboxes. Scan se ek-ek unit bhi.
+- Convert: units pehle se hospital par, isliye sale turant `closed` (delivery nahi). Sale ka `parent_movement_id` = demo.
+- Transfer (M5) demo ke liye: naya demo price + reminder settings copy, naya proforma (agar purane ka tha) aur naye reminders.
+- "Ending soon" = demo ka apna `demo_pre_end` reminder aa chuka (purane demos: Settings window).
+- Sale + Demo form ka unit search ab `componenets/inventory/InStockUnitPicker.jsx`.
+- Demo data: `DemoDataSeeder` ka demos hissa alag marker se (ending soon, overdue partial, converted, to dispatch).
+
+### M6 sales + GST invoices
+
+- Pages: `/sales`, `/sales/new`, `/sales/:id`. API hooks `features/sales/salesApi.js` (tag `Sale`; dispatch actions bhi `Sale` refresh karte hain).
+- **Sale banane ke liye `prices.view` zaroori** (har line ka price chahiye). Bina iske New sale button nahi, page message dikhata hai, API 403.
+- Invoice number: `INV/2026-27/0001`, har type ki alag series (Settings ke prefixes), har 1 April ko 0001 se. `document_sequences` row lock.
+- GST: hospital ka state == company ka state -> CGST + SGST (aadha-aadha), warna IGST. **Settings mein company state bharna zaroori**, warna sale 422 deta hai.
+- Sale save: units `reserved`, accessories stock se turant kam, tax invoice, har unit ki warranty row, reminders (customer + internal). Delivery M5 se; OTP/override par `sold`, sale close.
+- Cancel: sirf delivery se pehle aur bina active dispatch ke. Units stock mein, accessories wapas, warranty/reminders delete, invoice `cancelled`.
+- PDF: ek hi blade `resources/views/invoices/document.blade.php` chaaron types ke liye. Challan bina price ke, `/movements/{id}/challan` (pehli baar banta hai, phir wahi). Movement page aur sale page par "Delivery challan" button.
+- Product options ab `default_warranty_months` aur `gst_rate` bhi dete hain (sale form warranty default + GST preview).
+- Demo data: `DemoDataSeeder` ka sales hissa alag marker se chalta hai (M5 wale DB par bhi). Company settings sirf khaali hon to bharta hai.
+
+### M4 inward: purchase, stock, labels, repair-in
+
+- Pages: `/purchases` (+ `/new`, `/:id`), `/stock?tab=own|repair|accessories`, `/units/:id`, `/repairs` (+ `/new`, `/:id`). API hooks `features/inventory/inventoryApi.js`.
+- Serial: `<SHORT_CODE>-<YYMM>-<00001>`, har manufacturer ka har mahine alag counter (`SerialNumberService`, row lock). Purchase save par ek transaction mein units + events + accessory stock.
+- Purchase form: serialized product ke liye textarea mein ek line = ek mfr serial (scanner ke liye), qty serials se apne aap. Batch product ki sirf qty.
+- **Cost sirf `prices.view` wale ko dikhta hai aur wahi bhar sakta hai.** Bina is permission ke purchase karne par cost 0.00 save hoti hai (Admin role ke paas default `prices.view` nahi hai).
+- Label PDF: 50x25 mm, ek label ek page, QR mein hamara serial. `src/lib/download.js` ka `openFile` axios se blob laake naye tab mein kholta hai.
+- Repair stock = customer ki machine jo hospital par nahi (sold / repaired_delivered ke alawa koi status).
+- Repair-in: serial scan/search (`/units/lookup` exact match). Mila to sirf sold / repaired_delivered unit accept; nahi mila to product + mfr serial se customer unit register, hamara serial + label. Photos private disk par, `/api/v1/attachments/{id}` se (auth ke saath). "Standby needed?" ka jawab zaroori (M8 ke liye).
+- `usePermission().can()` ab array bhi leta hai: `can(['units.view', 'stock.view'])` = koi bhi ek.
 
 ### M3 core: status engine (M4 se aage sab isi par)
 
@@ -293,6 +354,11 @@ Subcategories, products, hospitals, doctors sab isi tareeke se banenge.
 | 2026-12-08 | RTK Query setup, Manufacturers (list, search, sort, pagination, create, edit, delete) |
 | 2026-12-08 | Categories (same pattern) |
 | 2026-12-09 | Subcategories, Products, Hospitals (GST), Doctors |
+| 2026-12-12 | M8-M10: vendor repair, standby chain, emergency, repair invoice, OutwardService; reminders command + WhatsAppChannel + templates/log/alerts; dashboard, reports + Excel, 404, error boundary, DEPLOY.md. Tests `RepairStandbyEmergencyTest`, `MessagingTest`, `DashboardReportTest` |
+| 2026-12-12 | M7: DemoService (proforma, reminders, convert, cancel, transfer hook), partial pickup (`unit_ids`), demo pages, InStockUnitPicker, demo sample data. Tests `tests/Feature/DemoTest.php` (12) |
+| 2026-12-12 | M6: InvoiceService (FY series, CGST/SGST/IGST, bcmath `Money`), 4 PDF types, Sale (reserve, warranty/AMC, reminders, cancel), sales pages, challan button, demo sales. Tests `tests/Feature/SaleTest.php` |
+| 2026-12-12 | M5: dispatch + OTP (LogChannel), My jobs, Scan (html5-qrcode), pickups/returns, direct transfer, status reversal, movement page, DemoDataSeeder. Tests `tests/Feature/DispatchTest.php` |
+| 2026-12-12 | M4: purchases (units + serials + accessory stock), QR label PDF (dompdf + bacon-qr-code), Stock page 3 tabs, unit detail timeline, repair-in with photos. Tests `tests/Feature/InventoryTest.php` (serial format/sequence/month, purchase, cost hiding, repair-in) |
 | 2026-12-12 | M1: Users page, forgot/reset password pages, `must_change_password` (backend + redirect), naye permission modules + special permissions, backend tests (`tests/Feature/UserAccessTest.php`) |
 | 2026-12-12 | Dono repos ke README naye sire se: project flow, setup, architecture. Backend API reference `docs/API.md` mein shift. `.env.example` mein setup keys add, public APP_KEY hataya |
 | 2026-12-12 | M3: core tables (purchases, units, batch stock, movements, standby cases, dispatches, OTP, unit events, invoices, warranties, messages, reminders, serial/document sequences), enums, `UnitStatusService`. Tests `tests/Feature/UnitStatusServiceTest.php` (har from/to pair) |
@@ -307,10 +373,13 @@ Subcategories, products, hospitals, doctors sab isi tareeke se banenge.
 - [x] Forgot / reset password, first-login password change (M1)
 - [x] M2: masters completion (manufacturer short_code, vendors, hospital OT contact, settings, delivery channels)
 - [x] M3: core database + status engine
-- [ ] M4: inward (purchase, units, QR labels, stock, repair-in)
-- [ ] Dashboard par asli data (abhi sirf welcome message)
-- [ ] 404 page (abhi unknown URL `/` par redirect hota hai)
-- [ ] Error boundary
+- [x] M4: inward (purchase, units, QR labels, stock, repair-in)
+- [x] M5: dispatch, OTP, My jobs, scan, returns
+- [x] M6: sales + GST invoices
+- [x] M7: demos
+- [x] M8: vendor repair, standby, emergency
+- [x] M9: reminders, WhatsApp, templates, message log, alerts
+- [x] M10: dashboard, reports, 404, error boundary, deploy guide
 - [ ] Lint warnings saaf karna (`npm run lint`). `npm run build` 2026-12-12 ko pass hua.
 - [ ] Deployment: frontend aur API ek hi top-level domain par, production `SANCTUM_STATEFUL_DOMAINS`
 - [ ] `ManufacturersPage` aur `CategoriesPage` ka common hissa (search/pagination/delete flow) generic table mein tab nikalna jab 3-4 modules ban jayein

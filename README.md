@@ -63,14 +63,29 @@ No `.env` is needed. `vite.config.js` forwards `/api` and `/sanctum` to
 | Settings (company, invoice prefixes, reminder defaults) | `/settings` | `settings.view` (saving needs `settings.update`) |
 | Manufacturers, Categories, Subcategories, Products | `/manufacturers` … `/products` | `<module>.view` |
 | Hospitals, Doctors, Repair vendors | `/hospitals`, `/doctors`, `/vendors` | `<module>.view` |
+| Purchases (list, new, detail + label printing) | `/purchases`, `/purchases/new`, `/purchases/:id` | `purchases.view` (new needs `purchases.create`) |
+| Stock: Own / Repair / Accessories tabs | `/stock` | `units.view` for the unit tabs, `stock.view` for Accessories |
+| Unit detail with timeline | `/units/:id` | `units.view` |
+| Repairs (list, repair-in, detail with photos) | `/repairs`, `/repairs/new`, `/repairs/:id` | `repairs.view` (repair-in needs `repairs.create`) |
+| My jobs (staff, mobile): OTP, proof photo, mark collected | `/my-jobs` | Signed in (shows jobs assigned to me) |
+| Scan (camera / USB / typed): collect, mark returned, return check | `/scan` | `units.scan` |
+| Dispatches board | `/dispatches` | `dispatches.view` |
+| Movement page (any sale/demo/repair...): deliver, pickup, transfer, delivery challan | `/movements/:id` | `dispatches.view` |
+| Sales (list, new sale, detail with invoice PDF, cancel) | `/sales`, `/sales/new`, `/sales/:id` | `sales.view` (new needs `sales.create` and `prices.view`) |
+| Demos (list with Active / Ending soon / Overdue tabs, new demo, detail, convert to sale) | `/demos`, `/demos/new`, `/demos/:id`, `/demos/:id/convert` | `demos.view` (new: `demos.create` + `prices.view`; convert: `demos.update` + `sales.create` + `prices.view`) |
 
 The sidebar shows only the pages the user may open, and Add/Edit/Delete buttons
 appear only with the matching `create`/`update`/`delete` permission. This is for
 the user's convenience: the API checks every permission again and answers `403`.
 
-Coming in the next modules: purchase and stock (M4), dispatch, OTP, "My jobs" and
-scan page (M5), sales and invoices (M6), demos (M7), repairs, standby and
-emergency (M8), message templates and log (M9), dashboard and reports (M10).
+Cost and price fields, columns and invoice amounts are shown only with `prices.view`. Label PDFs are fetched
+with axios (session cookie) and opened in a new tab for printing.
+
+Camera scanning (`html5-qrcode`) needs https or localhost.
+
+Also: vendor repairs, standby cases and emergencies (`/vendor-repairs`, `/standby`, `/emergencies`), message
+templates and log (`/message-templates`, `/message-log`), reports with Excel export (`/reports`), the dashboard
+(`/`), a notification bell in the top bar, a 404 page and an error boundary. Deployment: `../instrument-manager-api/DEPLOY.md`.
 
 ## 3. How the app works
 

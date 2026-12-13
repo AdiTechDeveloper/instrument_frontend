@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import ErrorBoundary from './componenets/layout/ErrorBoundary.jsx'
 import '@fontsource-variable/inter'
 import { Provider } from 'react-redux'
 
@@ -19,7 +20,9 @@ setUnauthorizedHandler(() => {
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
 
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
  <Toaster position="top-right" />
   </Provider>
 

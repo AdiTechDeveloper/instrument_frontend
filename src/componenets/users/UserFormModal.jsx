@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
@@ -69,7 +69,6 @@ function UserForm({ user, access, onClose }) {
     control,
     handleSubmit,
     setError,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
@@ -84,7 +83,7 @@ function UserForm({ user, access, onClose }) {
     },
   })
 
-  const role = watch('role')
+  const role = useWatch({ control, name: 'role' })
 
   const rolePermissions = useMemo(
     () => new Set(access.roles.find((r) => r.name === role)?.permissions ?? []),

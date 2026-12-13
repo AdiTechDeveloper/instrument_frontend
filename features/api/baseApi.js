@@ -5,5 +5,9 @@ import { axiosBaseQuery } from '../../src/lib/axiosBaseQuery'
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery(),
-tagTypes: ['Manufacturer', 'Category', 'Subcategory', 'Product', 'Hospital', 'Doctor', 'User', 'Vendor', 'Setting'],  endpoints: () => ({}),
+  tagTypes: [
+    'Manufacturer', 'Category', 'Subcategory', 'Product', 'Hospital', 'Doctor', 'User', 'Vendor', 'Setting',
+    'Purchase', 'Unit', 'BatchStock', 'Repair', 'Dispatch', 'Movement', 'Sale', 'Demo', 'VendorRepair', 'Standby', 'Emergency', 'Alert', 'Dashboard',
+  ],
+  endpoints: () => ({}),
 })

@@ -1,0 +1,124 @@
+import { baseApi } from '../api/baseApi'
+
+// M5: dispatch (deliver / pickup), OTP, My jobs, movement page, scan, transfer, status reversal.
+// Koi bhi action unit ka status badal sakta hai, isliye Unit, Repair aur Movement tags bhi refresh.
+const AFTER_ACTION = [
+  { type: 'Dispatch', id: 'LIST' },
+  { type: 'Movement', id: 'ANY' },
+  { type: 'Unit', id: 'LIST' },
+  'Unit',
+  { type: 'Repair', id: 'LIST' },
+  'Repair',
+  { type: 'Sale', id: 'LIST' },
+  'Sale',
+  { type: 'Demo', id: 'LIST' },
+  'Demo',
+  { type: 'VendorRepair', id: 'LIST' },
+  'VendorRepair',
+  { type: 'Standby', id: 'LIST' },
+  'Standby',
+  { type: 'Emergency', id: 'LIST' },
+  'Emergency',
+  'Alert',
+  'Dashboard',
+]
+
+export const dispatchApi = baseApi.injectEndpoints({
+  endpoints: (build) => ({
+    getDispatches: build.query({
+      // params: { page, per_page, status (comma list), direction, channel, assigned_user_id, search }
+      query: (params) => ({ url: '/dispatches', params }),
+      providesTags: [{ type: 'Dispatch', id: 'LIST' }],
+    }),
+    getMyJobs: build.query({
+      query: () => ({ url: '/my-jobs' }),
+      providesTags: [{ type: 'Dispatch', id: 'LIST' }],
+    }),
+    getDispatchDefaults: build.query({
+      // { movement_id } ya { unit_id } -> { otp_phone_1, otp_phone_2, hospital }
+      query: (params) => ({ url: '/dispatches/defaults', params }),
+      keepUnusedDataFor: 0,
+    }),
+    getMovement: build.query({
+      query: (id) => ({ url: `/movements/${id}` }),
+      providesTags: (r, e, id) => [{ type: 'Movement', id }, { type: 'Movement', id: 'ANY' }],
+    }),
+    getActiveUserOptions: build.query({
+      query: () => ({ url: '/users/options', params: { is_active: true } }),
+      providesTags: [{ type: 'User', id: 'LIST' }],
+    }),
+
+    // body = FormData (proof photos ke saath)
+    createDispatch: build.mutation({
+      query: (formData) => ({ url: '/dispatches', method: 'post', data: formData }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    cancelDispatch: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/dispatches/${id}/cancel`, method: 'post', data: body }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    uploadProofs: build.mutation({
+      query: ({ id, formData }) => ({ url: `/dispatches/${id}/proofs`, method: 'post', data: formData }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    generateOtp: build.mutation({
+      query: (id) => ({ url: `/dispatches/${id}/otp`, method: 'post' }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    verifyOtp: build.mutation({
+      query: ({ id, code }) => ({ url: `/dispatches/${id}/verify`, method: 'post', data: { code } }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    overrideDispatch: build.mutation({
+      query: ({ id, reason }) => ({ url: `/dispatches/${id}/override`, method: 'post', data: { reason } }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    collectDispatch: build.mutation({
+      query: (id) => ({ url: `/dispatches/${id}/collect`, method: 'post' }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    receivedDispatch: build.mutation({
+      query: (id) => ({ url: `/dispatches/${id}/received`, method: 'post' }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    transferMovement: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/movements/${id}/transfer`, method: 'post', data: body }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+
+    // ---- Scan page
+    scanLookup: build.query({
+      query: (q) => ({ url: '/scan', params: { q } }),
+      keepUnusedDataFor: 0,
+    }),
+    scanAction: build.mutation({
+      // action: collect | returned | check ; body: { note, to }
+      query: ({ unitId, action, ...body }) => ({ url: `/scan/${unitId}/${action}`, method: 'post', data: body }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    reverseUnit: build.mutation({
+      query: ({ unitId, reason }) => ({ url: `/units/${unitId}/reverse`, method: 'post', data: { reason } }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+  }),
+})
+
+export const {
+  useGetDispatchesQuery,
+  useGetMyJobsQuery,
+  useGetDispatchDefaultsQuery,
+  useGetMovementQuery,
+  useGetActiveUserOptionsQuery,
+  useCreateDispatchMutation,
+  useCancelDispatchMutation,
+  useUploadProofsMutation,
+  useGenerateOtpMutation,
+  useVerifyOtpMutation,
+  useOverrideDispatchMutation,
+  useCollectDispatchMutation,
+  useReceivedDispatchMutation,
+  useTransferMovementMutation,
+  useLazyScanLookupQuery,
+  useScanActionMutation,
+  useReverseUnitMutation,
+} = dispatchApi

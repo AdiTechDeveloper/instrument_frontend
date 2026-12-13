@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import toast from 'react-hot-toast'
@@ -116,16 +116,13 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
     const [createProduct] = useCreateProductMutation()
     const [updateProduct] = useUpdateProductMutation()
 
-    const gstFilter = numberRange({ max: 100, decimals: 2 })
-    const warrantyFilter = numberRange({ max: 120 })
-    const packSizeFilter = numberRange({ max: 100000 })
 
     const {
         register,
+        control,
         handleSubmit,
         setError,
         setValue,
-        watch,
         formState: { errors, isSubmitting },
     } = useForm({
         resolver: zodResolver(schema),
@@ -147,8 +144,8 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
         },
     })
 
-    const categoryId = watch('category_id')
-    const type = watch('type')
+    const categoryId = useWatch({ control, name: 'category_id' })
+    const type = useWatch({ control, name: 'type' })
 
     // Chuni hui category ki subcategories (category khaali ho to call nahi jayegi)
     const { currentData: subData } = useGetSubcategoryOptionsQuery(

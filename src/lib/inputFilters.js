@@ -27,7 +27,7 @@ export const filters = {
     inputMode: 'tel',
   },
   email: {
-    fn: (v) => v.replace(/[^A-Za-z0-9@._%+\-]/g, ''),
+    fn: (v) => v.replace(/[^A-Za-z0-9@._%+-]/g, ''),
     message: 'Spaces and special characters are not allowed in email',
     inputMode: 'email',
   },

@@ -9,6 +9,19 @@ import {
   Users,
   Wrench,
   Settings,
+  ShoppingCart,
+  Boxes,
+  Hammer,
+  ClipboardList,
+  ScanLine,
+  Truck,
+  Receipt,
+  Presentation,
+  LifeBuoy,
+  Siren,
+  MessageSquareText,
+  ScrollText,
+  FileSpreadsheet,
 } from "lucide-react";
 
 export const navGroups = [
@@ -19,10 +32,45 @@ export const navGroups = [
     ],
   },
   {
+    title: "Operations",
+    items: [
+      { label: "My jobs", to: "/my-jobs", icon: ClipboardList, permission: null },
+      { label: "Scan", to: "/scan", icon: ScanLine, permission: "units.scan" },
+      { label: "Dispatches", to: "/dispatches", icon: Truck, permission: "dispatches.view" },
+    ],
+  },
+  {
+    title: "Sales",
+    items: [
+      { label: "Sales", to: "/sales", icon: Receipt, permission: "sales.view" },
+      { label: "Demos", to: "/demos", icon: Presentation, permission: "demos.view" },
+    ],
+  },
+  {
+    title: "Service",
+    items: [
+      { label: "Vendor repairs", to: "/vendor-repairs", icon: Wrench, permission: "repairs.view" },
+      { label: "Standby", to: "/standby", icon: LifeBuoy, permission: "standby.view" },
+      { label: "Emergencies", to: "/emergencies", icon: Siren, permission: "emergencies.view" },
+    ],
+  },
+  {
+    title: "Inventory",
+    items: [
+      { label: "Purchases", to: "/purchases", icon: ShoppingCart, permission: "purchases.view" },
+      // Stock: units.view ya stock.view mein se koi ek ho to dikhe
+      { label: "Stock", to: "/stock", icon: Boxes, permission: ["units.view", "stock.view"] },
+      { label: "Repairs", to: "/repairs", icon: Hammer, permission: "repairs.view" },
+    ],
+  },
+  {
     title: "Administration",
     items: [
+      { label: "Reports", to: "/reports", icon: FileSpreadsheet, permission: "reports.view" },
       { label: "Users", to: "/users", icon: Users, permission: "users.view" },
       { label: "Settings", to: "/settings", icon: Settings, permission: "settings.view" },
+      { label: "Message templates", to: "/message-templates", icon: MessageSquareText, permission: "settings.view" },
+      { label: "Message log", to: "/message-log", icon: ScrollText, permission: "settings.view" },
     ],
   },
   {

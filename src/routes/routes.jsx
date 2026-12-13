@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoutes } from "./ProtectedRoutes";
 import GuestRoute from "./GuestsRoutes";
 import AppLayout from "../componenets/layout/AppLayout";
@@ -18,6 +18,46 @@ import VendorsPage from "../pages/VendorsPage";
 import SettingsPage from "../pages/SettingsPage";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
+import PurchasesPage from "../pages/PurchasesPage";
+import PurchaseCreatePage from "../pages/PurchaseCreatePage";
+import PurchaseDetailPage from "../pages/PurchaseDetailPage";
+import StockPage from "../pages/StockPage";
+import UnitDetailPage from "../pages/UnitDetailPage";
+import RepairsPage from "../pages/RepairsPage";
+import RepairInPage from "../pages/RepairInPage";
+import RepairDetailPage from "../pages/RepairDetailPage";
+import DispatchesPage from "../pages/DispatchesPage";
+import MovementPage from "../pages/MovementPage";
+import MyJobsPage from "../pages/MyJobsPage";
+import ScanPage from "../pages/ScanPage";
+import SalesPage from "../pages/SalesPage";
+import SaleCreatePage from "../pages/SaleCreatePage";
+import SaleDetailPage from "../pages/SaleDetailPage";
+import DemosPage from "../pages/DemosPage";
+import DemoCreatePage from "../pages/DemoCreatePage";
+import DemoDetailPage from "../pages/DemoDetailPage";
+import DemoConvertPage from "../pages/DemoConvertPage";
+import VendorRepairsPage from "../pages/VendorRepairsPage";
+import VendorRepairCreatePage from "../pages/VendorRepairCreatePage";
+import VendorRepairDetailPage from "../pages/VendorRepairDetailPage";
+import StandbyPage from "../pages/StandbyPage";
+import StandbyCreatePage from "../pages/StandbyCreatePage";
+import StandbyDetailPage from "../pages/StandbyDetailPage";
+import EmergenciesPage from "../pages/EmergenciesPage";
+import EmergencyCreatePage from "../pages/EmergencyCreatePage";
+import EmergencyDetailPage from "../pages/EmergencyDetailPage";
+import EmergencyConvertPage from "../pages/EmergencyConvertPage";
+import MessageTemplatesPage from "../pages/MessageTemplatesPage";
+import MessageLogPage from "../pages/MessageLogPage";
+import ReportsPage from "../pages/ReportsPage";
+import NotFoundPage from "../pages/NotFoundPage";
+import { RouteError } from "../componenets/layout/ErrorBoundary";
+
+// Chhota helper: permission check ke saath route
+const guarded = (path, permission, element) => ({
+  path,
+  element: <RequirePermission permission={permission}>{element}</RequirePermission>,
+});
 
 export const router = createBrowserRouter([
   {
@@ -35,6 +75,7 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppLayout />,
+        errorElement: <RouteError />,
         children: [
           { path: "/", element: <DashboardPage /> },
           // Ye placeholders hain, asli pages aage ke steps mein banenge
@@ -94,6 +135,53 @@ export const router = createBrowserRouter([
               </RequirePermission>
             ),
           },
+          // Inventory (M4)
+          guarded("/purchases", "purchases.view", <PurchasesPage />),
+          guarded("/purchases/new", "purchases.create", <PurchaseCreatePage />),
+          guarded("/purchases/:id", "purchases.view", <PurchaseDetailPage />),
+          // Stock page ke andar har tab apni permission khud check karta hai
+          { path: "/stock", element: <StockPage /> },
+          guarded("/units/:id", "units.view", <UnitDetailPage />),
+          guarded("/repairs", "repairs.view", <RepairsPage />),
+          guarded("/repairs/new", "repairs.create", <RepairInPage />),
+          guarded("/repairs/:id", "repairs.view", <RepairDetailPage />),
+
+          // Dispatch, OTP, scan (M5). My jobs: koi bhi signed-in user (jinhe kaam assign ho)
+          { path: "/my-jobs", element: <MyJobsPage /> },
+          guarded("/scan", "units.scan", <ScanPage />),
+          guarded("/dispatches", "dispatches.view", <DispatchesPage />),
+          guarded("/movements/:id", "dispatches.view", <MovementPage />),
+
+          // Sales + invoices (M6). Sale banane ke liye prices.view bhi chahiye (page khud check karta hai)
+          guarded("/sales", "sales.view", <SalesPage />),
+          guarded("/sales/new", "sales.create", <SaleCreatePage />),
+          guarded("/sales/:id", "sales.view", <SaleDetailPage />),
+
+          // Demos (M7). New demo / convert pages khud prices.view check karte hain
+          guarded("/demos", "demos.view", <DemosPage />),
+          guarded("/demos/new", "demos.create", <DemoCreatePage />),
+          guarded("/demos/:id", "demos.view", <DemoDetailPage />),
+          guarded("/demos/:id/convert", "demos.update", <DemoConvertPage />),
+
+          // Vendor repairs, standby, emergency (M8)
+          guarded("/vendor-repairs", "repairs.view", <VendorRepairsPage />),
+          guarded("/vendor-repairs/new", "repairs.create", <VendorRepairCreatePage />),
+          guarded("/vendor-repairs/:id", "repairs.view", <VendorRepairDetailPage />),
+          guarded("/standby", "standby.view", <StandbyPage />),
+          guarded("/standby/new", "standby.create", <StandbyCreatePage />),
+          guarded("/standby/:id", "standby.view", <StandbyDetailPage />),
+          guarded("/emergencies", "emergencies.view", <EmergenciesPage />),
+          guarded("/emergencies/new", "emergencies.create", <EmergencyCreatePage />),
+          guarded("/emergencies/:id", "emergencies.view", <EmergencyDetailPage />),
+          guarded("/emergencies/:id/convert", "emergencies.update", <EmergencyConvertPage />),
+
+          // Messages (M9)
+          guarded("/message-templates", "settings.view", <MessageTemplatesPage />),
+          guarded("/message-log", "settings.view", <MessageLogPage />),
+
+          // Reports (M10)
+          guarded("/reports", "reports.view", <ReportsPage />),
+
           {
             path: "/settings",
             element: (
@@ -113,9 +201,11 @@ export const router = createBrowserRouter([
 
           { path: "/profile", element: <ProfilePage /> },
           { path: "/change-password", element: <ChangePasswordPage /> },
+
+          // Koi bhi galat URL (signed in): 404 page
+          { path: "*", element: <NotFoundPage /> },
         ],
       },
     ],
   },
-  { path: "*", element: <Navigate to="/" replace /> },
 ]);
