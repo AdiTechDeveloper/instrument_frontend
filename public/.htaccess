@@ -1,4 +1,4 @@
-# Hostinger (instrument.aditech.in): this folder serves the React app, and /api + /sanctum go to Laravel
+# Hostinger (instrument.theaditech.in): this folder serves the React app, and /api + /sanctum go to Laravel
 # through laravel.php (written by the API deploy, see instrument-manager-api/deploy/hostinger/server-deploy.sh).
 Options -Indexes
 DirectoryIndex index.html
