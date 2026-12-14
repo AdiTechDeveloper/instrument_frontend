@@ -62,7 +62,10 @@ export default function ReportsPage() {
     }
   }
 
-  const report = data?.data?.key === current ? data.data : null
+  // Report tabhi dikhao jab sach mein aayi ho aur chuni hui report ki hi ho.
+  // (Pehle render par current aur data dono undefined hote hain: undefined === undefined true hota hai, isse crash hota tha.)
+  const report = current && data?.data && data.data.key === current ? data.data : null
+  const meta = data?.meta ?? { total: report?.rows?.length ?? 0, shown: report?.rows?.length ?? 0 }
 
   return (
     <div>
@@ -129,7 +132,7 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between border-b px-4 py-3 text-sm">
             <span className="font-semibold">{report.title}</span>
             <span className="text-slate-500">
-              {data.meta.total} row{data.meta.total === 1 ? '' : 's'}{data.meta.total > data.meta.shown ? ` (first ${data.meta.shown} shown; Excel has all)` : ''}
+              {meta.total} row{meta.total === 1 ? '' : 's'}{meta.total > meta.shown ? ` (first ${meta.shown} shown; Excel has all)` : ''}
             </span>
           </div>
           <div className="overflow-x-auto">
