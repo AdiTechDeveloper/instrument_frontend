@@ -1,5 +1,5 @@
 # Push to main -> lint + build -> upload dist/ to the subdomain folder on Hostinger.
-# Steps: instrument-manager-api/DEPLOY_HOSTINGER.md
+# Steps: PROJECT_DOCUMENTATION.md (project root folder), Part C10 and B9
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   SSH_HOST, SSH_PORT (65002 on Hostinger), SSH_USER, SSH_KEY (private key), WEB_DIR
