@@ -4,6 +4,7 @@ export default function FormSelect({ label, error, registration, options, ...res
       <label className="mb-1 block text-sm font-medium">{label}</label>
       <select
         className={`input ${error ? 'input-error' : ''}`}
+        aria-invalid={error ? true : undefined}
         {...registration}
         {...rest}
       >

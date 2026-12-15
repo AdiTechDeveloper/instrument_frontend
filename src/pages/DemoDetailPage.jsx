@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useParams } from 'react-router-dom'
 import { BadgeIndianRupee, FileDown, FileText, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -9,7 +10,7 @@ import MovementDispatches from '../componenets/dispatch/MovementDispatches'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import Modal from '../componenets/ui/Modal'
 import { formatDate, formatDateTime, money, openFile } from '../lib/download'
-import { CLOSE_REASON, DEMO_STATE, OUTCOME, daysLeftText } from '../lib/demos'
+import { CLOSE_REASON, DEMO_STATE, OUTCOME, accessoryCountText, daysLeftText } from '../lib/demos'
 
 const REMINDER_LABEL = { demo_pre_end: 'Demo ending', demo_overdue: 'Demo overdue' }
 
@@ -25,6 +26,7 @@ function Info({ label, children }) {
 function CancelModal({ demo, onClose }) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  useFocusFirstError(error)
   const [cancelDemo, { isLoading }] = useCancelDemoMutation()
 
   const submit = async (e) => {
@@ -123,7 +125,7 @@ export default function DemoDetailPage() {
           {showPrices && d.proforma?.total && <span className="ml-1 font-normal text-slate-500">{money(d.proforma.total)}</span>}
         </Info>
         <Info label="Reminders">
-          {d.reminder_days_before ?? '-'} day(s) before end; overdue every {d.overdue_repeat_days ?? '-'} day(s)
+          {d.reminder_days_before ?? '-'} day(s) before end; {d.overdue_after_days ?? 1} day(s) after end, then every {d.overdue_repeat_days ?? '-'} day(s)
         </Info>
         <Info label="Created by">{d.created_by}</Info>
         {d.parent && (
@@ -163,18 +165,18 @@ export default function DemoDetailPage() {
                 return (
                   <tr key={i.id} className="border-t">
                     <td className="px-5 py-3">
-                      {i.unit ? <Link to={`/units/${i.unit.id}`} className="link-action font-mono">{i.unit.serial_no}</Link> : '-'}
+                      {i.unit ? <Link to={`/units/${i.unit.id}`} className="link-action font-mono">{i.unit.serial_no}</Link> : <span className="badge badge-gray">Accessory</span>}
                       {i.unit?.mfr_serial_no && <div className="text-xs text-slate-500">Mfr {i.unit.mfr_serial_no}</div>}
                     </td>
                     <td className="px-5 py-3">{i.product?.name}</td>
-                    <td className="px-5 py-3">{i.unit && <UnitStatusBadge status={i.unit.status} />}</td>
+                    <td className="px-5 py-3">{i.unit ? <UnitStatusBadge status={i.unit.status} /> : <span className="text-xs text-slate-600">{accessoryCountText(i)}</span>}</td>
                     <td className="px-5 py-3">
                       <span className={`badge ${outcome.className}`}>{outcome.label}</span>
                       {i.returned_at && <span className="ml-2 text-xs text-slate-500">{formatDate(i.returned_at)}</span>}
                       {i.sale_id && <Link to={`/sales/${i.sale_id}`} className="link-action ml-2 text-xs">sale →</Link>}
                       {i.transfer_id && <Link to={`/demos/${i.transfer_id}`} className="link-action ml-2 text-xs">demo #{i.transfer_id} →</Link>}
                     </td>
-                    {showPrices && <td className="whitespace-nowrap px-5 py-3 text-right">{money(i.unit_price)}</td>}
+                    {showPrices && <td className="whitespace-nowrap px-5 py-3 text-right">{i.is_accessory && !Number(i.unit_price) ? '-' : money(i.unit_price)}</td>}
                   </tr>
                 )
               })}

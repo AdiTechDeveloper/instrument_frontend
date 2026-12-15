@@ -137,7 +137,7 @@ export default function StockPage() {
               value={filters.search}
               onChange={(e) => setFilter('search', e.target.value)}
               maxLength={100}
-              placeholder={isUnits ? 'Search serial / mfr serial' : 'Search product or model'}
+              placeholder={isUnits ? 'Search product, model, serial or mfr serial' : 'Search product or model'}
               className="input max-w-xs"
             />
             <Select value={filters.manufacturer_id} onChange={(v) => setFilter('manufacturer_id', v)} placeholder="All manufacturers" options={manufacturers?.data ?? []} />

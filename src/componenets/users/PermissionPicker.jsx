@@ -1,3 +1,5 @@
+import { actionLabel, moduleLabel, permissionLabel } from '../../lib/permissions'
+
 export default function PermissionPicker({ modules, special = [], rolePermissions, value, onChange, canGrant }) {
   const selected = new Set(value)
 
@@ -16,7 +18,7 @@ export default function PermissionPicker({ modules, special = [], rolePermission
             <th className="px-3 py-2 text-left font-medium">Module</th>
             {actions.map((a) => (
               <th key={a} className="px-3 py-2 text-center font-medium">
-                {a}
+                {actionLabel(a)}
               </th>
             ))}
           </tr>
@@ -24,7 +26,7 @@ export default function PermissionPicker({ modules, special = [], rolePermission
         <tbody>
           {modules.map((m) => (
             <tr key={m.module} className="border-t">
-              <td className="px-3 py-2 font-medium capitalize">{m.module.replace(/[-_]/g, ' ')}</td>
+              <td className="px-3 py-2 font-medium">{moduleLabel(m.module)}</td>
 
               {actions.map((a) => {
                 const perm = m.permissions.find((p) => p.action === a)
@@ -87,10 +89,7 @@ export default function PermissionPicker({ modules, special = [], rolePermission
                     disabled={inRole || !grantable}
                     onChange={() => toggle(p.name)}
                   />
-                  <span>
-                    <span className="font-medium">{p.description}</span>
-                    <span className="block text-xs text-slate-400">{p.name}</span>
-                  </span>
+                  <span className="font-medium">{permissionLabel(p.name)}</span>
                 </label>
               )
             })}

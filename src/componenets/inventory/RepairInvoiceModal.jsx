@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -21,6 +22,7 @@ export default function RepairInvoiceModal({ repair, onClose }) {
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState([{ ...EMPTY, description: 'Repair service charges' }])
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
   const [create, { isLoading }] = useCreateRepairInvoiceMutation()
   const underWarranty = repair.warranty?.under_warranty || repair.warranty?.under_amc
 

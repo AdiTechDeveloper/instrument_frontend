@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useParams } from 'react-router-dom'
 import { FileDown, FileText, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -24,6 +25,7 @@ function Info({ label, children }) {
 function CancelModal({ sale, onClose }) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  useFocusFirstError(error)
   const [cancelSale, { isLoading }] = useCancelSaleMutation()
 
   const submit = async (e) => {

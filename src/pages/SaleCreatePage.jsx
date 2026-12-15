@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -14,6 +15,7 @@ import { useCreateSaleMutation } from '../../features/sales/salesApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
+import { AMC_CHOICES, amcMonthsOf } from '../lib/sales'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -49,9 +51,10 @@ function SaleForm() {
   const [invoiceDate, setInvoiceDate] = useState(today())
   const [leadMonths, setLeadMonths] = useState('1')
   const [notes, setNotes] = useState('')
-  const [units, setUnits] = useState([]) // { unit, unit_price, warranty_choice, warranty_custom, amc_months, amc_services }
+  const [units, setUnits] = useState([]) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services }
   const [accessories, setAccessories] = useState([]) // { key, product_id, qty, unit_price }
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
   const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
@@ -76,6 +79,7 @@ function SaleForm() {
         unit_price: '',
         warranty_choice: WARRANTY_CHOICES.includes(months) ? String(months) : 'custom',
         warranty_custom: WARRANTY_CHOICES.includes(months) ? '' : String(months),
+        amc_choice: '',
         amc_months: '',
         amc_services: '',
       },
@@ -106,9 +110,9 @@ function SaleForm() {
       if (!isMoney(l.unit_price)) e[`units.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
       const w = warrantyOf(l)
       if (!Number.isInteger(w) || w < 1 || w > 120) e[`units.${i}.warranty_months`] = 'Warranty must be 1 to 120 months'
-      const amc = Number(l.amc_months || 0)
+      const amc = amcMonthsOf(l)
       const services = Number(l.amc_services || 0)
-      if (!Number.isInteger(amc) || amc < 0 || amc > 120) e[`units.${i}.amc_months`] = 'AMC must be 0 to 120 months'
+      if (l.amc_choice === 'custom' && (!Number.isInteger(amc) || amc < 1 || amc > 120)) e[`units.${i}.amc_months`] = 'AMC must be 1 to 120 months'
       if (!Number.isInteger(services) || services < 0 || services > 24) e[`units.${i}.amc_services`] = '0 to 24 services'
       else if (services > 0 && amc === 0) e[`units.${i}.amc_services`] = 'Set AMC months for the services'
     })
@@ -142,7 +146,7 @@ function SaleForm() {
         unit_id: l.unit.id,
         unit_price: l.unit_price,
         warranty_months: warrantyOf(l),
-        amc_months: Number(l.amc_months || 0),
+        amc_months: amcMonthsOf(l),
         amc_services: Number(l.amc_services || 0),
       })),
       accessories: accessories.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), unit_price: a.unit_price })),
@@ -265,21 +269,26 @@ function SaleForm() {
                     <Err msg={errors[`units.${i}.warranty_months`]} />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="label mb-1.5 block">AMC months</label>
-                    <input
-                      inputMode="numeric"
-                      placeholder="0 = none"
-                      value={l.amc_months}
-                      onChange={(e) => patchUnit(i, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3) })}
-                      className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}
-                    />
+                    <label className="label mb-1.5 block">AMC</label>
+                    <div className="flex gap-2">
+                      <select value={l.amc_choice} onChange={(e) => patchUnit(i, { amc_choice: e.target.value, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
+                        <option value="">No AMC</option>
+                        {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
+                        <option value="custom">Custom</option>
+                      </select>
+                      {l.amc_choice === 'custom' && (
+                        <input inputMode="numeric" placeholder="Months" value={l.amc_months} onChange={(e) => patchUnit(i, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3) })} className="input w-20" />
+                      )}
+                    </div>
                     <Err msg={errors[`units.${i}.amc_months`]} />
                   </div>
                   <div className="flex items-start gap-2 md:col-span-2">
                     <div className="flex-1">
-                      <label className="label mb-1.5 block">AMC services</label>
+                      <label className="label mb-1.5 block">AMC services (no. of visits)</label>
                       <input
                         inputMode="numeric"
+                        disabled={!l.amc_choice}
+                        placeholder={l.amc_choice ? 'e.g. 2' : 'Choose AMC'}
                         value={l.amc_services}
                         onChange={(e) => patchUnit(i, { amc_services: e.target.value.replace(/\D/g, '').slice(0, 2) })}
                         className={`input ${errors[`units.${i}.amc_services`] ? 'input-error' : ''}`}

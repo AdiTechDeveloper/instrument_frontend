@@ -62,7 +62,7 @@ export default function SalesPage() {
 
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
-          <input value={search} onChange={filter(setSearch)} maxLength={100} placeholder="Hospital, invoice no or serial" className="input max-w-xs" />
+          <input value={search} onChange={filter(setSearch)} maxLength={100} placeholder="Hospital, invoice no, product or serial" className="input max-w-xs" />
           <select value={status} onChange={filter(setStatus)} className="input w-auto">
             <option value="">All</option>
             <option value="open">Not delivered</option>

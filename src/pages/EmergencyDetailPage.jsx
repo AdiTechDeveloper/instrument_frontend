@@ -9,7 +9,7 @@ import MovementDispatches from '../componenets/dispatch/MovementDispatches'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import ReasonModal from '../componenets/ui/ReasonModal'
 import { formatDate, openFile } from '../lib/download'
-import { CLOSE_REASON, OUTCOME, daysLeftText } from '../lib/demos'
+import { CLOSE_REASON, OUTCOME, accessoryCountText, daysLeftText } from '../lib/demos'
 import { EMERGENCY_STATE } from '../lib/service'
 
 function Info({ label, children }) {
@@ -102,9 +102,9 @@ export default function EmergencyDetailPage() {
               const o = OUTCOME[i.outcome] ?? OUTCOME.out
               return (
                 <tr key={i.id} className="border-t">
-                  <td className="px-5 py-3">{i.unit ? <Link to={`/units/${i.unit.id}`} className="link-action font-mono">{i.unit.serial_no}</Link> : '-'}</td>
+                  <td className="px-5 py-3">{i.unit ? <Link to={`/units/${i.unit.id}`} className="link-action font-mono">{i.unit.serial_no}</Link> : <span className="badge badge-gray">Accessory</span>}</td>
                   <td className="px-5 py-3">{i.product?.name}</td>
-                  <td className="px-5 py-3">{i.unit && <UnitStatusBadge status={i.unit.status} />}</td>
+                  <td className="px-5 py-3">{i.unit ? <UnitStatusBadge status={i.unit.status} /> : <span className="text-xs text-slate-600">{accessoryCountText(i)}</span>}</td>
                   <td className="px-5 py-3">
                     <span className={`badge ${o.className}`}>{o.label}</span>
                     {i.returned_at && <span className="ml-2 text-xs text-slate-500">{formatDate(i.returned_at)}</span>}

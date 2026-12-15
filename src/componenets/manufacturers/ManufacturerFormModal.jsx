@@ -8,30 +8,26 @@ import FormSelect from '../ui/FormSelect'
 import FormCheckbox from '../ui/FormCheckbox'
 import {
   requiredString,
-  nameField,
   optionalString,
   optionalEmail,
-  phoneField,
+  intlPhoneField,
   urlField,
 } from '../../lib/validators'
+import { phoneDigits } from '../../lib/inputFilters'
 import { applyServerErrors } from '../../lib/formErrors'
 import {
   useCreateManufacturerMutation,
   useUpdateManufacturerMutation,
 } from '../../../features/manufacturers/manufacturersApi'
+import { useGetCountriesQuery } from '../../../features/gst/gstApi'
 
-const CURRENCIES = ['INR', 'USD', 'EUR', 'JPY', 'GBP']
-
+// Short code ab app khud naam se banati hai (jaise Oculus -> OCUL) aur woh kabhi nahi badalta,
+// kyunki har machine ka serial usi se shuru hota hai. Currency ab nahi poochte.
 const schema = z.object({
   name: requiredString('Name', 150),
-  short_code: z
-    .string()
-    .trim()
-    .regex(/^[A-Z]{2,6}$/, 'Short code must be 2 to 6 capital letters'),
-  country: nameField('Country', 80),
-  default_currency: z.enum(CURRENCIES, { message: 'Select a currency' }),
+  country: z.string().min(1, 'Choose the country'),
   contact_person: optionalString('Contact person', 150),
-  phone: phoneField(30),
+  phone: intlPhoneField(),
   email: optionalEmail(150),
   website: urlField(255),
   address: optionalString('Address', 500),
@@ -41,6 +37,7 @@ const schema = z.object({
 export default function ManufacturerFormModal({ manufacturer, onClose }) {
   const isEdit = Boolean(manufacturer)
 
+  const { data: countries } = useGetCountriesQuery()
   const [createManufacturer] = useCreateManufacturerMutation()
   const [updateManufacturer] = useUpdateManufacturerMutation()
 
@@ -53,11 +50,9 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
     resolver: zodResolver(schema),
     defaultValues: {
       name: manufacturer?.name ?? '',
-      short_code: manufacturer?.short_code ?? '',
-      country: manufacturer?.country ?? '',
-      default_currency: manufacturer?.default_currency ?? 'INR',
+      country: manufacturer?.country ?? 'India',
       contact_person: manufacturer?.contact_person ?? '',
-      phone: manufacturer?.phone ?? '',
+      phone: phoneDigits(manufacturer?.phone, 15),
       email: manufacturer?.email ?? '',
       website: manufacturer?.website ?? '',
       address: manufacturer?.address ?? '',
@@ -71,8 +66,8 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
         await updateManufacturer({ id: manufacturer.id, ...values }).unwrap()
         toast.success('Manufacturer updated.')
       } else {
-        await createManufacturer(values).unwrap()
-        toast.success('Manufacturer created.')
+        const res = await createManufacturer(values).unwrap()
+        toast.success(`Manufacturer created. Short code: ${res.data.short_code}`)
       }
       onClose()
     } catch (err) {
@@ -86,27 +81,26 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Name" registration={register('name')} error={errors.name} maxLength={150} />
-          <FormField
-            label="Short code"
-            registration={register('short_code')}
-            error={errors.short_code}
-            filter="shortCode"
-            maxLength={6}
-            placeholder="e.g. OCUL (used in unit serial numbers)"
-          />
-          <FormField
+          <FormSelect
             label="Country"
             registration={register('country')}
             error={errors.country}
-            filter="name"
-            maxLength={80}
+            options={[
+              { value: '', label: countries ? 'Choose country' : 'Loading...' },
+              // Purana naam list mein na ho (jaise pehle typed "USA"), tab bhi dikhe taaki edit mein chuna ja sake
+              ...(manufacturer?.country && !(countries?.data ?? []).some((c) => c.value === manufacturer.country)
+                ? [{ value: manufacturer.country, label: manufacturer.country }]
+                : []),
+              ...(countries?.data ?? []),
+            ]}
           />
-          <FormSelect
-            label="Default currency"
-            registration={register('default_currency')}
-            error={errors.default_currency}
-            options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-          />
+          <div>
+            <p className="mb-1 block text-sm font-medium">Short code</p>
+            <div className="input bg-slate-50 font-mono text-slate-600">
+              {isEdit ? manufacturer.short_code : 'Made automatically from the name'}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Starts every machine's serial (e.g. OCUL-2612-00001). It never changes.</p>
+          </div>
           <FormField
             label="Contact person (optional)"
             registration={register('contact_person')}
@@ -118,8 +112,7 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
             label="Phone (optional)"
             registration={register('phone')}
             error={errors.phone}
-            filter="phone"
-            maxLength={30}
+            filter="intlPhone"
           />
           <FormField
             label="Email (optional)"

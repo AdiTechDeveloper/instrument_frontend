@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { X } from 'lucide-react'
+import StockAccessoryPicker from '../componenets/inventory/StockAccessoryPicker'
+import { checkStockAccessories, stockAccessoriesBody } from '../lib/accessories'
 
-import { useGetRepairsQuery, useLazyLookupUnitQuery } from '../../features/inventory/inventoryApi'
+import { useGetRepairQuery, useGetRepairsQuery } from '../../features/inventory/inventoryApi'
 import { useOpenStandbyCaseMutation } from '../../features/service/serviceApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 
@@ -10,66 +14,74 @@ const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 /**
- * Naya standby case: customer machine A ki repair-in se (jahan "Standby needed" bola tha), ya kisi bhi customer
- * machine ke serial se. Saath mein pehla standby unit B bhi de sakte ho (baad mein bhi de sakte ho).
+ * Naya standby case: hamesha customer machine A ke repair job se (customer ki machine repair job se hi hamare paas
+ * aati hai, isliye "serial se" wala raasta nahi). Koi bhi khula repair job jiska case nahi bana; "Standby needed"
+ * wale upar. Job mein kai machines hon to kaunsi, woh chuno. Saath mein standby units / accessories bhi de sakte ho.
  */
 export default function StandbyCreatePage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [mode, setMode] = useState('repair')
   const [repairId, setRepairId] = useState(params.get('repair') ?? '')
-  const [serial, setSerial] = useState('')
-  const [found, setFound] = useState(null)
-  const [standby, setStandby] = useState(null)
+  const [standbyUnits, setStandbyUnits] = useState([])
+  const [accessories, setAccessories] = useState([]) // { key, product_id, qty }
+  const [machineId, setMachineId] = useState('')
+  const [repairFilter, setRepairFilter] = useState('')
   const [expected, setExpected] = useState('')
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
-  const { data: repairs } = useGetRepairsQuery({ standby_needed: true, per_page: 100 })
-  const [lookup, { isFetching: looking }] = useLazyLookupUnitQuery()
+  // Khule repair jobs jinka standby case nahi bana; search (hospital / serial / product) server par
+  const search = useDeferredValue(repairFilter.trim())
+  const { data: repairs, isFetching: loadingRepairs } = useGetRepairsQuery({
+    status: 'open',
+    without_standby_case: 1,
+    search: search || undefined,
+    per_page: 100,
+  })
+  const { data: chosenData } = useGetRepairQuery(repairId, { skip: !repairId })
   const [openCase, { isLoading }] = useOpenStandbyCaseMutation()
-  const waiting = (repairs?.data ?? []).filter((r) => r.status === 'open' && !r.standby_case)
-
-  const findUnit = async () => {
-    setErrors({})
-    setFound(null)
-    try {
-      // lookup ek list deta hai (exact match: hamara serial ya mfr serial)
-      const res = await lookup(serial.trim()).unwrap()
-      const units = res.data ?? []
-      const customer = units.find((u) => u.ownership === 'customer')
-      if (!units.length) return setErrors({ customer_unit_id: 'No unit with this serial.' })
-      if (!customer) return setErrors({ customer_unit_id: 'This is our own unit. Choose the customer machine.' })
-      setFound(customer)
-    } catch {
-      setErrors({ customer_unit_id: 'No unit with this serial.' })
-    }
+  const list = repairs?.data ?? []
+  // "Standby needed" bole gaye jobs upar
+  const shownRepairs = [...list.filter((r) => r.standby_needed), ...list.filter((r) => !r.standby_needed)]
+  // Ek repair job mein kai machines ho sakti hain: case ek machine ka hota hai, to kaunsi woh chuno
+  const chosenRepair = repairId ? chosenData?.data : null
+  const repairMachines = (chosenRepair?.machines ?? []).filter((m) => !m.done)
+  const repairLabel = (r) => {
+    const ms = r.machines ?? (r.unit ? [r.unit] : [])
+    const first = ms[0]
+    const more = ms.length > 1 ? ` +${ms.length - 1} more` : ''
+    return `#${r.id} · ${r.hospital?.name ?? ''} · ${first?.serial_no ?? ''} (${first?.product ?? ''})${more}${r.standby_needed ? ' · standby needed' : ''}`
   }
 
   const onSubmit = async (ev) => {
     ev.preventDefault()
     const e = {}
-    if (mode === 'repair' && !repairId) e.repair_movement_id = 'Choose the repair'
-    if (mode === 'unit' && !found) e.customer_unit_id = 'Find the customer machine first'
+    if (!repairId) e.repair_movement_id = 'Choose the repair job'
+    else if (repairMachines.length > 1 && !machineId) e.customer_unit_id = 'Choose which machine needs standby'
+    Object.assign(e, checkStockAccessories(accessories))
     if (expected && expected < today()) e.expected_return_date = 'Cannot be in the past'
     setErrors(e)
     if (Object.keys(e).length) return
 
     try {
       const res = await openCase({
-        ...(mode === 'repair' ? { repair_movement_id: Number(repairId) } : { customer_unit_id: found.id }),
-        standby_unit_id: standby?.id ?? null,
+        repair_movement_id: Number(repairId),
+        ...(machineId ? { customer_unit_id: Number(machineId) } : {}),
+        standby_unit_ids: standbyUnits.map((u) => u.id),
+        accessories: stockAccessoriesBody(accessories),
         expected_return_date: expected || null,
         notes: notes.trim() || null,
       }).unwrap()
-      toast.success(standby ? 'Case opened. Now deliver the standby unit.' : 'Case opened.')
+      toast.success(standbyUnits.length || accessories.length ? 'Case opened. Now deliver the standby unit(s).' : 'Case opened.')
       navigate(`/standby/${res.data.id}`)
     } catch (err) {
       if (err?.data?.errors) setErrors(Object.fromEntries(Object.entries(err.data.errors).map(([k, v]) => [k, v[0]])))
     }
   }
 
-  const general = Object.entries(errors).filter(([k]) => !/^(repair_movement_id|customer_unit_id|expected_return_date)/.test(k))
+  const general = Object.entries(errors).filter(([k]) => !/^(repair_movement_id|customer_unit_id|expected_return_date|standby_unit_ids|accessories)/.test(k))
+  const unitsError = Object.entries(errors).find(([k]) => k.startsWith('standby_unit_ids'))?.[1]
 
   return (
     <div>
@@ -81,52 +93,79 @@ export default function StandbyCreatePage() {
         {general.length > 0 && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{general.map(([k, m]) => <p key={k}>{m}</p>)}</div>}
 
         <div className="card space-y-4 p-5">
-          <h2 className="font-semibold">Customer machine (A)</h2>
-          <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-2"><input type="radio" checked={mode === 'repair'} onChange={() => setMode('repair')} /> From a repair-in</label>
-            <label className="flex items-center gap-2"><input type="radio" checked={mode === 'unit'} onChange={() => setMode('unit')} /> By serial</label>
-          </div>
-          {mode === 'repair' ? (
-            <div>
-              <select value={repairId} onChange={(e) => setRepairId(e.target.value)} className={`input max-w-xl ${errors.repair_movement_id ? 'input-error' : ''}`}>
-                <option value="">Select a repair that needs standby</option>
-                {waiting.map((r) => (
-                  <option key={r.id} value={r.id}>#{r.id} · {r.hospital?.name} · {r.unit?.serial_no} ({r.unit?.product})</option>
-                ))}
-              </select>
-              {waiting.length === 0 && <p className="mt-1 text-xs text-slate-500">No open repair with "Standby needed" and no case yet.</p>}
-              <Err msg={errors.repair_movement_id} />
-            </div>
-          ) : (
-            <div>
-              <div className="flex max-w-xl gap-2">
-                <input value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={100} placeholder="Our serial or manufacturer serial" className="input" />
-                <button type="button" onClick={findUnit} disabled={!serial.trim() || looking} className="btn btn-secondary">{looking ? 'Finding...' : 'Find'}</button>
-              </div>
-              {found && (
-                <p className="mt-2 text-sm">
-                  <span className="font-mono">{found.serial_no}</span> · {found.product?.name} · {found.status?.label}
-                  {found.owner_hospital && <> · owner <span className="font-medium">{found.owner_hospital.name}</span></>}
-                </p>
+          <h2 className="font-semibold">Customer machine (A): its repair job</h2>
+          <p className="text-xs text-slate-500">
+            Choose the repair job of the customer's machine. The case is linked to it and the hospital comes from it.
+            No repair job yet? Book the repair first (Inventory → Repairs → Repair-in), then open the case.
+          </p>
+          <div className="space-y-2">
+            <input
+              value={repairFilter}
+              onChange={(e) => setRepairFilter(e.target.value)}
+              maxLength={100}
+              placeholder="Search repair by hospital, serial or product"
+              className="input max-w-xl"
+            />
+            <select
+              value={repairId}
+              onChange={(e) => (setRepairId(e.target.value), setMachineId(''), setErrors({}))}
+              className={`input max-w-xl ${errors.repair_movement_id ? 'input-error' : ''}`}
+            >
+              <option value="">{loadingRepairs ? 'Loading...' : 'Select the repair job'}</option>
+              {chosenRepair && !shownRepairs.some((r) => r.id === chosenRepair.id) && (
+                <option value={chosenRepair.id}>{repairLabel(chosenRepair)}</option>
               )}
-              <Err msg={errors.customer_unit_id} />
-            </div>
-          )}
+              {shownRepairs.map((r) => (
+                <option key={r.id} value={r.id}>{repairLabel(r)}</option>
+              ))}
+            </select>
+            {!loadingRepairs && shownRepairs.length === 0 && (
+              <p className="mt-1 text-xs text-slate-500">{search ? 'No open repair job matches.' : 'No open repair job without a standby case.'}</p>
+            )}
+            <Err msg={errors.repair_movement_id} />
+            {repairMachines.length > 1 && (
+              <div>
+                <label className="label mb-1.5 block">Which machine needs standby?</label>
+                <select value={machineId} onChange={(e) => setMachineId(e.target.value)} className={`input max-w-xl ${errors.customer_unit_id ? 'input-error' : ''}`}>
+                  <option value="">Select the machine</option>
+                  {repairMachines.map((m) => (
+                    <option key={m.id} value={m.id}>{m.serial_no}{m.mfr_serial_no ? ` / ${m.mfr_serial_no}` : ''} · {m.product}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <Err msg={errors.customer_unit_id} />
+          </div>
         </div>
 
         <div className="card">
           <div className="border-b px-5 py-3">
-            <h2 className="font-semibold">Standby unit (B), optional now</h2>
-            <p className="text-xs text-slate-500">Our in-stock unit lent until A is repaired. You can also give it later from the case page.</p>
+            <h2 className="font-semibold">Standby units, optional now ({standbyUnits.length})</h2>
+            <p className="text-xs text-slate-500">
+              Our in-stock units lent until A is repaired. One machine can need more than one unit. You can also give more later from the case page.
+            </p>
           </div>
-          {standby ? (
-            <div className="flex items-center justify-between px-5 py-3 text-sm">
-              <span><span className="font-mono font-medium">{standby.serial_no}</span> <span className="text-slate-600">{standby.product?.name}</span></span>
-              <button type="button" onClick={() => setStandby(null)} className="btn btn-secondary btn-sm">Change</button>
-            </div>
-          ) : (
-            <InStockUnitPicker onAdd={setStandby} addLabel="Choose" />
+          {standbyUnits.length > 0 && (
+            <ul className="divide-y">
+              {standbyUnits.map((u) => (
+                <li key={u.id} className="flex items-center justify-between px-5 py-2 text-sm">
+                  <span><span className="font-mono font-medium">{u.serial_no}</span> <span className="text-slate-600">{u.product?.name}</span></span>
+                  <button type="button" onClick={() => setStandbyUnits((l) => l.filter((x) => x.id !== u.id))} className="btn btn-secondary btn-sm" aria-label="Remove">
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
+          {unitsError && <p className="px-5 pb-2 text-xs text-red-600">{unitsError}</p>}
+          <InStockUnitPicker
+            selectedIds={standbyUnits.map((u) => u.id)}
+            onAdd={(u) => setStandbyUnits((l) => [...l, u])}
+            disabled={standbyUnits.length >= 20}
+          />
+          <div className="border-t p-5">
+            <StockAccessoryPicker value={accessories} onChange={(v) => (setAccessories(v), setErrors({}))} errors={errors} />
+          </div>
           <div className="grid gap-4 border-t p-5 sm:grid-cols-4">
             <div>
               <label className="label mb-1.5 block">Expected back (optional)</label>

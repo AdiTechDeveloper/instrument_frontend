@@ -1,27 +1,39 @@
 import { useMemo, useState } from 'react'
+import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
-import { money } from '../../lib/download'
+import { formatDate, money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
+import { AMC_CHOICES, amcMonthsOf } from '../../lib/sales'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
 const isMoney = (v) => /^\d+(\.\d{1,2})?$/.test(v ?? '')
 const today = () => new Date().toISOString().slice(0, 10)
 const digits = (v, n) => v.replace(/\D/g, '').slice(0, n)
+const fmt = (d) => (d ? formatDate(d) : '-')
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 /**
  * Demo / emergency -> sale ka form. Sirf woh units jo hospital par hain (atStatus). Price proforma se bhara
  * aata hai (agar ho), warranty / AMC sale jaisa. Unit pehle se hospital par hai, isliye delivery nahi.
- * source: { id, hospital, doctor, items: [{ id, outcome, unit, product, unit_price? }] }
+ * Standby case bhi yahi form use karta hai (customer ne standby unit rakh li): title / intro alag.
+ * source: { id, hospital, doctor, items: [{ id, outcome, unit, product, unit_price?, keep_warranty? }], accessories? }
+ * Lent accessories (items without unit, or source.accessories) bhi bik sakti hain: qty + price.
+ * keep_warranty (standby keep): mode 'copy' = A ki warranty / AMC dates copy (inputs nahi), 'from_standby' = months bharo,
+ * warranty standby wale din se ginti hai.
  * convert: RTK mutation trigger ({ id, ...body }).
  */
-export default function ConvertToSaleForm({ source, products, atStatus, convert, isLoading, backTo, backLabel }) {
+export default function ConvertToSaleForm({ source, products, atStatus, convert, isLoading, backTo, backLabel, title = 'Convert to sale', intro = null }) {
   const navigate = useNavigate()
   const productMap = useMemo(() => Object.fromEntries(products.map((p) => [String(p.value), p])), [products])
   const atHospital = source.items.filter((i) => i.unit && i.outcome === 'out' && i.unit.status.value === atStatus)
+  const lentAccessories =
+    source.accessories ??
+    source.items
+      .filter((i) => i.is_accessory && i.outcome === 'out' && i.pending_qty > 0)
+      .map((i) => ({ item_id: i.id, product: i.product, pending: i.pending_qty, unit_price: i.unit_price }))
 
   const [lines, setLines] = useState(() =>
     atHospital.map((i) => {
@@ -33,35 +45,53 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
         unit_price: i.unit_price ?? '',
         warranty_choice: preset ? String(months) : 'custom',
         warranty_custom: preset ? '' : String(months),
+        amc_choice: '',
         amc_months: '',
         amc_services: '',
       }
     })
   )
+  const [accLines, setAccLines] = useState(() =>
+    lentAccessories.map((a) => ({ acc: a, selected: false, qty: String(a.pending), unit_price: a.unit_price && Number(a.unit_price) > 0 ? String(a.unit_price) : '' }))
+  )
   const [invoiceDate, setInvoiceDate] = useState(today())
   const [leadMonths, setLeadMonths] = useState('1')
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
   const patch = (i, p) => setLines((list) => list.map((l, j) => (j === i ? { ...l, ...p } : l)))
   const warrantyOf = (l) => Number(l.warranty_choice === 'custom' ? l.warranty_custom : l.warranty_choice)
   const chosen = lines.map((l, i) => ({ ...l, index: i })).filter((l) => l.selected)
   const gstOf = (l) => Number(productMap[String(l.item.product?.id)]?.gst_rate ?? 0)
-  const taxable = chosen.reduce((s, l) => s + (Number(l.unit_price) || 0), 0)
-  const tax = chosen.reduce((s, l) => s + Math.round((Number(l.unit_price) || 0) * gstOf(l)) / 100, 0)
+  const patchAcc = (i, p) => setAccLines((list) => list.map((l, j) => (j === i ? { ...l, ...p } : l)))
+  const chosenAcc = accLines.map((l, i) => ({ ...l, index: i })).filter((l) => l.selected)
+  const accGst = (l) => Number(productMap[String(l.acc.product?.id ?? l.acc.product_id)]?.gst_rate ?? 0)
+  const accValue = (l) => (Number(l.unit_price) || 0) * (Number(l.qty) || 0)
+  const taxable = chosen.reduce((s, l) => s + (Number(l.unit_price) || 0), 0) + chosenAcc.reduce((s, l) => s + accValue(l), 0)
+  const tax =
+    chosen.reduce((s, l) => s + Math.round((Number(l.unit_price) || 0) * gstOf(l)) / 100, 0) +
+    chosenAcc.reduce((s, l) => s + Math.round(accValue(l) * accGst(l)) / 100, 0)
+  const copies = (l) => l.item.keep_warranty?.mode === 'copy'
 
   const submit = async (ev) => {
     ev.preventDefault()
     const e = {}
     if (!invoiceDate || invoiceDate > today()) e.invoice_date = 'Invoice date cannot be in the future'
-    if (chosen.length === 0) e.units = 'Choose at least one unit to sell'
+    if (chosen.length === 0 && chosenAcc.length === 0) e.units = 'Choose at least one unit or accessory to sell'
+    chosenAcc.forEach((l, k) => {
+      const q = Number(l.qty)
+      if (!Number.isInteger(q) || q < 1 || q > l.acc.pending) e[`accessories.${k}.qty`] = `1 to ${l.acc.pending}`
+      if (!isMoney(l.unit_price)) e[`accessories.${k}.unit_price`] = 'Enter the price (max 2 decimals)'
+    })
     chosen.forEach((l, k) => {
       if (!isMoney(l.unit_price)) e[`units.${k}.unit_price`] = 'Enter the price (max 2 decimals)'
+      if (copies(l)) return
       const w = warrantyOf(l)
       if (!Number.isInteger(w) || w < 1 || w > 120) e[`units.${k}.warranty_months`] = 'Warranty must be 1 to 120 months'
-      const amc = Number(l.amc_months || 0)
+      const amc = amcMonthsOf(l)
       const services = Number(l.amc_services || 0)
-      if (amc > 120) e[`units.${k}.amc_months`] = 'At most 120 months'
+      if (l.amc_choice === 'custom' && (amc < 1 || amc > 120)) e[`units.${k}.amc_months`] = 'AMC must be 1 to 120 months'
       if (services > 24) e[`units.${k}.amc_services`] = 'At most 24'
       else if (services > 0 && amc === 0) e[`units.${k}.amc_services`] = 'Set AMC months for the services'
     })
@@ -74,13 +104,18 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
         invoice_date: invoiceDate,
         reminder_lead_months: Number(leadMonths),
         notes: notes.trim() || null,
-        units: chosen.map((l) => ({
-          unit_id: l.item.unit.id,
-          unit_price: l.unit_price,
-          warranty_months: warrantyOf(l),
-          amc_months: Number(l.amc_months || 0),
-          amc_services: Number(l.amc_services || 0),
-        })),
+        units: chosen.map((l) =>
+          copies(l)
+            ? { unit_id: l.item.unit.id, unit_price: l.unit_price }
+            : {
+                unit_id: l.item.unit.id,
+                unit_price: l.unit_price,
+                warranty_months: warrantyOf(l),
+                amc_months: amcMonthsOf(l),
+                amc_services: Number(l.amc_services || 0),
+              }
+        ),
+        accessories: chosenAcc.map((l) => ({ item_id: l.acc.item_id, qty: Number(l.qty), unit_price: l.unit_price })),
       }).unwrap()
       toast.success(`Sold. Tax invoice ${res.data.invoice?.number ?? ''} created.`)
       navigate(`/sales/${res.data.id}`)
@@ -99,15 +134,23 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
     const k = chosen.findIndex((l) => l.index === i)
     return k === -1 ? undefined : errors[`units.${k}.${field}`]
   }
-  const general = Object.entries(errors).filter(([k]) => !/^(units\.|invoice_date|units$)/.test(k))
+  const accErr = (i, field) => {
+    const k = chosenAcc.findIndex((l) => l.index === i)
+    return k === -1 ? undefined : errors[`accessories.${k}.${field}`]
+  }
+  const general = Object.entries(errors).filter(([k]) => !/^(units\.|invoice_date|units$|accessories\.)/.test(k))
+  const what = [chosen.length && `${chosen.length} unit${chosen.length === 1 ? '' : 's'}`, chosenAcc.length && `${chosenAcc.length} accessor${chosenAcc.length === 1 ? 'y' : 'ies'}`]
+    .filter(Boolean)
+    .join(' + ')
 
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
         <div>
           <Link to={backTo} className="text-sm text-slate-500 hover:underline">← {backLabel}</Link>
-          <h1 className="page-title">Convert to sale</h1>
+          <h1 className="page-title">{title}</h1>
           <p className="text-sm text-slate-600">{source.hospital?.name}{source.doctor ? ` · ${source.doctor.name}` : ''}</p>
+          {intro && <p className="mt-2 max-w-3xl rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{intro}</p>}
         </div>
       </div>
 
@@ -156,6 +199,16 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
                 <input inputMode="decimal" disabled={!l.selected} value={l.unit_price} onChange={(e) => patch(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${errFor(i, 'unit_price') ? 'input-error' : ''}`} />
                 <Err msg={errFor(i, 'unit_price')} />
               </div>
+              {copies(l) ? (
+                <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900 md:col-span-7">
+                  <p className="font-medium">Same warranty as their machine (it is still in warranty)</p>
+                  <p>Warranty {fmt(l.item.keep_warranty.warranty_start)} to {fmt(l.item.keep_warranty.warranty_end)}</p>
+                  {l.item.keep_warranty.amc_end && (
+                    <p>AMC {fmt(l.item.keep_warranty.amc_start)} to {fmt(l.item.keep_warranty.amc_end)} · {l.item.keep_warranty.amc_services} service visit(s) left</p>
+                  )}
+                </div>
+              ) : (
+              <>
               <div className="md:col-span-3">
                 <label className="label mb-1.5 block">Warranty</label>
                 <div className="flex gap-2">
@@ -168,20 +221,64 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
                   )}
                 </div>
                 <Err msg={errFor(i, 'warranty_months')} />
+                {l.item.keep_warranty?.mode === 'from_standby' && (
+                  <p className="mt-1 text-xs text-slate-500">Their machine is out of warranty: counts from {fmt(l.item.keep_warranty.warranty_start)}, the day this unit went on standby.</p>
+                )}
               </div>
               <div className="md:col-span-2">
-                <label className="label mb-1.5 block">AMC months</label>
-                <input inputMode="numeric" disabled={!l.selected} placeholder="0 = none" value={l.amc_months} onChange={(e) => patch(i, { amc_months: digits(e.target.value, 3) })} className={`input ${errFor(i, 'amc_months') ? 'input-error' : ''}`} />
+                <label className="label mb-1.5 block">AMC</label>
+                <div className="flex gap-2">
+                  <select disabled={!l.selected} value={l.amc_choice} onChange={(e) => patch(i, { amc_choice: e.target.value, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errFor(i, 'amc_months') ? 'input-error' : ''}`}>
+                    <option value="">No AMC</option>
+                    {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
+                    <option value="custom">Custom</option>
+                  </select>
+                  {l.amc_choice === 'custom' && (
+                    <input inputMode="numeric" disabled={!l.selected} placeholder="Months" value={l.amc_months} onChange={(e) => patch(i, { amc_months: digits(e.target.value, 3) })} className="input w-20" />
+                  )}
+                </div>
                 <Err msg={errFor(i, 'amc_months')} />
               </div>
               <div className="md:col-span-2">
-                <label className="label mb-1.5 block">AMC services</label>
-                <input inputMode="numeric" disabled={!l.selected} value={l.amc_services} onChange={(e) => patch(i, { amc_services: digits(e.target.value, 2) })} className={`input ${errFor(i, 'amc_services') ? 'input-error' : ''}`} />
+                <label className="label mb-1.5 block">AMC services (visits)</label>
+                <input inputMode="numeric" disabled={!l.selected || !l.amc_choice} placeholder={l.amc_choice ? 'e.g. 2' : 'Choose AMC'} value={l.amc_services} onChange={(e) => patch(i, { amc_services: digits(e.target.value, 2) })} className={`input ${errFor(i, 'amc_services') ? 'input-error' : ''}`} />
                 <Err msg={errFor(i, 'amc_services')} />
               </div>
+              </>
+              )}
             </div>
           ))}
         </div>
+
+        {accLines.length > 0 && (
+          <div className="card divide-y">
+            <div className="px-5 py-3">
+              <h2 className="font-semibold">Lent accessories</h2>
+              <p className="text-xs text-slate-500">Tick the ones the customer is buying. The rest stay out and are counted back as usual.</p>
+            </div>
+            {accLines.map((l, i) => (
+              <div key={l.acc.item_id} className={`grid gap-3 p-5 md:grid-cols-12 ${l.selected ? '' : 'opacity-50'}`}>
+                <label className="flex items-start gap-3 md:col-span-5">
+                  <input type="checkbox" checked={l.selected} onChange={(e) => patchAcc(i, { selected: e.target.checked })} className="mt-1" />
+                  <span>
+                    <span className="block text-sm font-medium">{l.acc.product?.name ?? l.acc.product}</span>
+                    <span className="block text-xs text-slate-500">{l.acc.pending} out · GST {accGst(l)}%</span>
+                  </span>
+                </label>
+                <div className="md:col-span-2">
+                  <label className="label mb-1.5 block">Qty</label>
+                  <input inputMode="numeric" disabled={!l.selected} value={l.qty} onChange={(e) => patchAcc(i, { qty: digits(e.target.value, 4) })} className={`input ${accErr(i, 'qty') ? 'input-error' : ''}`} />
+                  <Err msg={accErr(i, 'qty')} />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="label mb-1.5 block">Price each (₹, before GST)</label>
+                  <input inputMode="decimal" disabled={!l.selected} value={l.unit_price} onChange={(e) => patchAcc(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${accErr(i, 'unit_price') ? 'input-error' : ''}`} />
+                  <Err msg={accErr(i, 'unit_price')} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="text-sm">
@@ -190,7 +287,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
             <p className="text-base">Total: <span className="font-semibold">{money(taxable + tax)}</span></p>
           </div>
           <button type="submit" disabled={isLoading} className="btn btn-primary">
-            {isLoading ? 'Saving...' : `Sell ${chosen.length} unit${chosen.length === 1 ? '' : 's'} and create tax invoice`}
+            {isLoading ? 'Saving...' : `Sell ${what || 'nothing'} and create tax invoice`}
           </button>
         </div>
       </form>

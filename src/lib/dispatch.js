@@ -5,6 +5,8 @@ export const COLLECTABLE_FROM = {
   emergency: ['on_emergency'],
   repair_out: ['with_vendor'],
   return: ['sold', 'repaired_delivered'],
+  // Repair job: machines booked at the customer (pehle pickup, phir repair)
+  repair_in: ['sold', 'repaired_delivered', 'at_customer'],
 }
 
 // Dispatch ka status label: delivery mein "Out for delivery / Delivered", pickup mein "Pickup pending / Collected"

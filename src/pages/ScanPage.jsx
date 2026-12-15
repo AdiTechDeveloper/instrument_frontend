@@ -9,6 +9,7 @@ import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
 import { holderText } from '../lib/holder'
 import { formatDate } from '../lib/download'
+import usePermission from '../hooks/usePermission'
 
 const READER_ID = 'qr-reader'
 
@@ -25,13 +26,19 @@ function Row({ label, children }) {
 // Status ke hisaab se "yeh unit kahan aur kyun hai" ka box
 function ContextBox({ data }) {
   const { unit, movement: m, sale, pending_pickup: pickup } = data
+  const { can } = usePermission()
 
   return (
     <div className="space-y-1.5 rounded-lg bg-slate-50 p-4">
       {m && (
         <>
           <Row label="On">
-            <Link to={`/movements/${m.id}`} className="link-action">{m.type.label} #{m.id}</Link>
+            {/* Staff ke paas movement page nahi khulta, unhe sirf naam dikhao */}
+            {can('dispatches.view') ? (
+              <Link to={`/movements/${m.id}`} className="link-action">{m.type.label} #{m.id}</Link>
+            ) : (
+              <span>{m.type.label} #{m.id}</span>
+            )}
             {m.is_overdue && <span className="badge ml-2 bg-red-50 text-red-700">Overdue</span>}
           </Row>
           <Row label={m.vendor ? 'Vendor' : 'Hospital'}>{m.vendor ?? (m.hospital && `${m.hospital.name}${m.hospital.city ? `, ${m.hospital.city}` : ''}`)}</Row>
@@ -55,6 +62,7 @@ function ContextBox({ data }) {
 }
 
 export default function ScanPage() {
+  const { can } = usePermission()
   const inputRef = useRef(null)
   const scannerRef = useRef(null)
   const [query, setQuery] = useState('')
@@ -192,7 +200,11 @@ export default function ScanPage() {
         <div className="card space-y-4 p-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link to={`/units/${u.id}`} className="font-mono text-lg font-semibold text-brand-700 hover:underline">{u.serial_no}</Link>
+              {can('units.view') ? (
+                <Link to={`/units/${u.id}`} className="font-mono text-lg font-semibold text-brand-700 hover:underline">{u.serial_no}</Link>
+              ) : (
+                <span className="font-mono text-lg font-semibold">{u.serial_no}</span>
+              )}
               <UnitStatusBadge status={u.status} />
               <span className={`badge ${u.ownership === 'own' ? 'badge-blue' : 'badge-purple'}`}>
                 {u.ownership === 'own' ? 'Our stock' : `Customer${u.owner_hospital ? `: ${u.owner_hospital.name}` : ''}`}
@@ -229,7 +241,11 @@ export default function ScanPage() {
               </div>
             </div>
           ) : (
-            <p className="border-t pt-4 text-sm text-slate-500">No scan action for a unit that is “{u.status.label}”.</p>
+            <p className="border-t pt-4 text-sm text-slate-500">
+              {u.status.value === 'pickup_in_transit'
+                ? 'Collected. The office marks it received when it reaches the office.'
+                : `No scan action for a unit that is “${u.status.label}”.`}
+            </p>
           )}
 
           {result.can_reverse && (

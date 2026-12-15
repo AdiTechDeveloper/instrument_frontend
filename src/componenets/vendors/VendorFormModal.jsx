@@ -6,9 +6,14 @@ import { EyeOff } from 'lucide-react'
 import Modal from '../ui/Modal'
 import FormField from '../ui/FormField'
 import FormCheckbox from '../ui/FormCheckbox'
-import { requiredString, optionalString, optionalEmail, phoneField } from '../../lib/validators'
+import FormSelect from '../ui/FormSelect'
+import { requiredString, optionalString, mobileField } from '../../lib/validators'
+import { phoneDigits } from '../../lib/inputFilters'
 import { applyServerErrors } from '../../lib/formErrors'
 import { useCreateVendorMutation, useUpdateVendorMutation } from '../../../features/vendors/vendorsApi'
+import { useGetGstStatesQuery } from '../../../features/gst/gstApi'
+
+// Indian mobile: 10 digits, 6/7/8/9 se shuru (+91 aage chalega). Backend bhi yahi check karta hai.
 
 const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
@@ -17,12 +22,18 @@ const baseSchema = {
   is_active: z.boolean(),
 }
 
+// Vendor ko machine bhejte hain, isliye poori details zaroori (GSTIN aur address line 3 chhod kar).
 const identitySchema = {
-  name: requiredString('Name', 150),
-  contact_person: optionalString('Contact person', 120),
-  phone: phoneField(30),
-  email: optionalEmail(150),
-  address: optionalString('Address', 500),
+  name: requiredString('Real name', 150),
+  contact_person: requiredString('Contact person', 120),
+  phone: mobileField({ required: true, label: 'Phone' }),
+  email: z.string().trim().min(1, 'Email is required').email('Enter a valid email').max(150),
+  address_line1: requiredString('Address line 1 (building / shop no.)', 150),
+  address_line2: requiredString('Address line 2 (area / road)', 150),
+  address_line3: optionalString('Address line 3', 150),
+  city: requiredString('City', 100),
+  pincode: z.string().trim().regex(/^\d{6}$/, 'Pincode must be 6 digits'),
+  state_code: z.string().min(1, 'Choose the state'),
   gstin: z
     .string()
     .trim()
@@ -39,6 +50,7 @@ export default function VendorFormModal({ vendor, onClose }) {
   const isEdit = Boolean(vendor)
   const showIdentity = !isEdit || vendor.identity_visible
 
+  const { data: states } = useGetGstStatesQuery()
   const [createVendor] = useCreateVendorMutation()
   const [updateVendor] = useUpdateVendorMutation()
 
@@ -57,9 +69,14 @@ export default function VendorFormModal({ vendor, onClose }) {
       ...(showIdentity && {
         name: vendor?.name ?? '',
         contact_person: vendor?.contact_person ?? '',
-        phone: vendor?.phone ?? '',
+        phone: phoneDigits(vendor?.phone),
         email: vendor?.email ?? '',
-        address: vendor?.address ?? '',
+        address_line1: vendor?.address_line1 ?? '',
+        address_line2: vendor?.address_line2 ?? '',
+        address_line3: vendor?.address_line3 ?? '',
+        city: vendor?.city ?? '',
+        pincode: vendor?.pincode ?? '',
+        state_code: vendor?.state_code ?? '24',
         gstin: vendor?.gstin ?? '',
       }),
     },
@@ -101,40 +118,50 @@ export default function VendorFormModal({ vendor, onClose }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Real name" registration={register('name')} error={errors.name} maxLength={150} />
               <FormField
-                label="GSTIN (optional)"
+                label="GSTIN (optional, must match the state)"
                 registration={register('gstin')}
                 error={errors.gstin}
                 filter="gstin"
                 maxLength={15}
               />
               <FormField
-                label="Contact person (optional)"
+                label="Contact person"
                 registration={register('contact_person')}
                 error={errors.contact_person}
                 filter="name"
                 maxLength={120}
               />
               <FormField
-                label="Phone (optional)"
+                label="Mobile number"
                 registration={register('phone')}
                 error={errors.phone}
                 filter="phone"
-                maxLength={30}
+                placeholder="9825000000"
               />
               <FormField
-                label="Email (optional)"
+                label="Email"
                 registration={register('email')}
                 error={errors.email}
                 filter="email"
                 maxLength={150}
               />
             </div>
-            <FormField
-              label="Address (optional)"
-              registration={register('address')}
-              error={errors.address}
-              maxLength={500}
-            />
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-sm font-medium">Address</p>
+              <FormField label="Address line 1 (building / shop no.)" registration={register('address_line1')} error={errors.address_line1} maxLength={150} placeholder="12, Shanti Estate" />
+              <FormField label="Address line 2 (area / road)" registration={register('address_line2')} error={errors.address_line2} maxLength={150} placeholder="Near Sola Bridge, S G Highway" />
+              <FormField label="Address line 3 (landmark, optional)" registration={register('address_line3')} error={errors.address_line3} maxLength={150} />
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField label="City" registration={register('city')} error={errors.city} filter="name" maxLength={100} />
+                <FormField label="Pincode" registration={register('pincode')} error={errors.pincode} filter="digits" maxLength={6} />
+                <FormSelect
+                  label="State"
+                  registration={register('state_code')}
+                  error={errors.state_code}
+                  options={[{ value: '', label: states ? 'Choose state' : 'Loading...' }, ...(states?.data ?? [])]}
+                />
+              </div>
+            </div>
           </>
         ) : (
           <p className="flex items-center gap-2 rounded-lg border bg-slate-50 p-3 text-sm text-slate-600">

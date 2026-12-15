@@ -18,6 +18,8 @@ export default function FormField({
   const timer = useRef(null)
 
   const cfg = typeof filter === 'string' ? filters[filter] : (filter ?? null)
+  // Phone jaise filter apni lambai khud kaatte hain (paste "+91 98765 43210" bhi chale), isliye input pe maxLength nahi
+  const limit = cfg?.max ?? maxLength
   const isPassword = type === 'password'
 
   const flash = (msg) => {
@@ -40,8 +42,8 @@ export default function FormField({
         /* kuch input types mein cursor set nahi hota */
       }
       flash(cfg.message)
-    } else if (maxLength && clean.length >= maxLength) {
-      flash(`Maximum ${maxLength} characters allowed`)
+    } else if (limit && clean.length >= limit) {
+      flash(`Maximum ${limit} characters allowed`)
     }
 
     setCount(clean.length)
@@ -52,9 +54,9 @@ export default function FormField({
     <div>
       <div className="mb-1.5 flex items-center justify-between">
         <label className="label">{label}</label>
-        {maxLength && focused && (
-          <span className={`text-xs ${count >= maxLength ? 'text-amber-600' : 'text-slate-400'}`}>
-            {count}/{maxLength}
+        {limit && focused && (
+          <span className={`text-xs ${count >= limit ? 'text-amber-600' : 'text-slate-400'}`}>
+            {count}/{limit}
           </span>
         )}
       </div>
@@ -62,9 +64,10 @@ export default function FormField({
       <div className="relative">
         <input
           type={isPassword && showPassword ? 'text' : type}
-          maxLength={maxLength}
+          maxLength={cfg?.max ? undefined : maxLength}
           inputMode={cfg?.inputMode}
           className={`input ${isPassword ? 'pr-10' : ''} ${error ? 'input-error' : ''}`}
+          aria-invalid={error ? true : undefined}
           {...registration}
           onChange={handleChange}
           onFocus={(e) => {

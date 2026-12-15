@@ -50,7 +50,7 @@ export default function RepairsPage() {
             value={filters.search}
             onChange={(e) => setFilter('search', e.target.value)}
             maxLength={100}
-            placeholder="Search serial or hospital"
+            placeholder="Search product, serial or hospital"
             className="input max-w-xs"
           />
           <select value={filters.hospital_id} onChange={(e) => setFilter('hospital_id', e.target.value)} className="input w-auto">

@@ -67,6 +67,11 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (formData) => ({ url: '/repairs', method: 'post', data: formData }),
       invalidatesTags: [REPAIRS, UNITS],
     }),
+    // Pickup se pehle hi job cancel (machines customer ke paas hi rehti hain)
+    cancelRepair: build.mutation({
+      query: ({ id, reason }) => ({ url: `/repairs/${id}/cancel`, method: 'post', data: { reason } }),
+      invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }],
+    }),
 
     // ---- Dropdowns of other modules, with extra fields
     getProductOptions: build.query({
@@ -86,6 +91,7 @@ export const {
   useGetPurchaseQuery,
   useCreatePurchaseMutation,
   useGetUnitsQuery,
+  useLazyGetUnitsQuery,
   useGetUnitQuery,
   useLazyLookupUnitQuery,
   useGetUnitStatusesQuery,
@@ -93,6 +99,7 @@ export const {
   useGetRepairsQuery,
   useGetRepairQuery,
   useCreateRepairMutation,
+  useCancelRepairMutation,
   useGetProductOptionsQuery,
   useGetDoctorOptionsQuery,
 } = inventoryApi

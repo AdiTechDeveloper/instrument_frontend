@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, X } from 'lucide-react'
+import { Plus, Search, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
@@ -11,43 +12,59 @@ import {
   useLazyLookupUnitQuery,
 } from '../../features/inventory/inventoryApi'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
+import AccessoryListInput from '../componenets/inventory/AccessoryListInput'
+import { accessoryListBody } from '../lib/accessories'
 import { holderText } from '../lib/holder'
 import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
 
 const MAX_PHOTOS = 10
+const MAX_MACHINES = 20
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 // Sirf customer ke paas wali machine repair ke liye aa sakti hai
 const ACCEPTED = ['sold', 'repaired_delivered']
 
+const newMachine = () => ({
+  key: crypto.randomUUID(),
+  query: '',
+  searched: null, // last searched text
+  matches: [],
+  searching: false,
+  unit: null, // existing unit chosen
+  newUnit: null, // { product_id, mfr_serial_no } when not found
+  problem: '',
+  condition: '',
+  accessories: [],
+})
+
 function FieldError({ error }) {
   return error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null
 }
 
+/**
+ * Repair-in: ek job mein ek ya kai machines. Default: hamara staff pickup karega (save ke baad pickup form khulta hai);
+ * customer khud office de gaya ho to "brought to the office" chuno, machine seedhe Under repair.
+ * Machine scan / serial se mile to hospital aur doctor apne aap bhar jaate hain.
+ */
 export default function RepairInPage() {
   const navigate = useNavigate()
-  const searchRef = useRef(null)
 
   const [hospitalId, setHospitalId] = useState('')
   const [doctorId, setDoctorId] = useState('')
-  const [query, setQuery] = useState('')
-  const [searched, setSearched] = useState(null) // last searched text
-  const [unit, setUnit] = useState(null) // existing unit chosen
-  const [newUnit, setNewUnit] = useState(null) // { product_id, mfr_serial_no } when not found
-  const [problem, setProblem] = useState('')
-  const [condition, setCondition] = useState('')
+  const [machines, setMachines] = useState(() => [newMachine()])
+  const [atOffice, setAtOffice] = useState(false)
   const [notes, setNotes] = useState('')
   const [standby, setStandby] = useState(null) // true / false, must be answered
   const [photos, setPhotos] = useState([]) // { file, url }
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
   const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
   const { data: products } = useGetProductOptionsQuery({ type: 'serialized', is_active: true })
-  const [lookup, { data: lookupData, isFetching: searching }] = useLazyLookupUnitQuery()
+  const [lookup] = useLazyLookupUnitQuery()
   const [createRepair, { isLoading: saving }] = useCreateRepairMutation()
 
-  const matches = useMemo(() => (searched ? (lookupData?.data ?? []) : []), [lookupData, searched])
   const activeHospitals = (hospitals?.data ?? []).filter((h) => !h.label.endsWith('(inactive)'))
 
   // Page band hone par bache hue preview URLs free karo (remove par turant free hote hain)
@@ -58,32 +75,40 @@ export default function RepairInPage() {
   useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)), [])
 
   const clearError = (key) => setErrors((e) => ({ ...e, [key]: undefined }))
+  const patch = (i, p) => setMachines((list) => list.map((m, j) => (j === i ? { ...m, ...p } : m)))
 
-  const runSearch = async (e) => {
-    e?.preventDefault()
-    const q = query.trim()
-    if (!q) return
-    setUnit(null)
-    setNewUnit(null)
-    clearError('unit_id')
-    try {
-      const res = await lookup(q).unwrap()
-      setSearched(q)
-      const found = res.data ?? []
-      if (found.length === 1) setUnit(found[0])
-      if (found.length === 0) setNewUnit({ product_id: '', mfr_serial_no: q })
-    } catch {
-      setSearched(null)
+  // Machine mil gayi: hospital / doctor khaali hon to uske owner aur pichhle doctor se bhar do
+  const choose = (i, unit) => {
+    patch(i, { unit })
+    clearError(`machines.${i}.unit_id`)
+    if (!hospitalId && unit.owner_hospital) {
+      setHospitalId(String(unit.owner_hospital.id))
+      clearError('hospital_id')
+      if (unit.last_doctor) setDoctorId(String(unit.last_doctor.id))
+      toast.success(`Filled from the machine: ${unit.owner_hospital.name}${unit.last_doctor ? `, ${unit.last_doctor.name}` : ''}`)
+    } else if (!doctorId && unit.last_doctor && unit.owner_hospital && String(unit.owner_hospital.id) === String(hospitalId)) {
+      setDoctorId(String(unit.last_doctor.id))
     }
   }
 
-  const resetMachine = () => {
-    setUnit(null)
-    setNewUnit(null)
-    setSearched(null)
-    setQuery('')
-    setTimeout(() => searchRef.current?.focus(), 0)
+  const runSearch = async (i) => {
+    const q = machines[i].query.trim()
+    if (!q) return
+    const taken = machines.find((m, j) => j !== i && (m.unit?.serial_no === q || m.unit?.mfr_serial_no === q))
+    if (taken) return setErrors((e) => ({ ...e, [`machines.${i}.unit_id`]: 'This machine is already in the list.' }))
+    patch(i, { unit: null, newUnit: null, searching: true })
+    clearError(`machines.${i}.unit_id`)
+    try {
+      const res = await lookup(q).unwrap()
+      const found = res.data ?? []
+      patch(i, { searched: q, matches: found, searching: false, newUnit: found.length === 0 ? { product_id: '', mfr_serial_no: q } : null })
+      if (found.length === 1) choose(i, found[0])
+    } catch {
+      patch(i, { searched: null, searching: false })
+    }
   }
+
+  const resetMachine = (i) => patch(i, { unit: null, newUnit: null, searched: null, matches: [], query: '' })
 
   const addPhotos = (fileList) => {
     const files = Array.from(fileList ?? [])
@@ -103,19 +128,20 @@ export default function RepairInPage() {
     })
   }
 
-  const unitBlocked = unit && !ACCEPTED.includes(unit.status.value)
-  const ownerMismatch = unit?.owner_hospital && hospitalId && String(unit.owner_hospital.id) !== String(hospitalId)
+  const blocked = (m) => m.unit && !ACCEPTED.includes(m.unit.status.value)
 
   const validate = () => {
     const e = {}
     if (!hospitalId) e.hospital_id = 'Select the hospital.'
-    if (!unit && !newUnit) e.unit_id = 'Search the machine by serial first.'
-    if (unitBlocked) e.unit_id = `This unit is "${unit.status.label}", not at a customer.`
-    if (newUnit) {
-      if (!newUnit.product_id) e.product_id = 'Select the product.'
-      if (!newUnit.mfr_serial_no.trim()) e.mfr_serial_no = 'Enter the manufacturer serial.'
-    }
-    if (!problem.trim()) e.problem = 'Describe the complaint.'
+    machines.forEach((m, i) => {
+      if (!m.unit && !m.newUnit) e[`machines.${i}.unit_id`] = 'Search the machine by serial first.'
+      if (blocked(m)) e[`machines.${i}.unit_id`] = `This unit is "${m.unit.status.label}", not at a customer.`
+      if (m.newUnit) {
+        if (!m.newUnit.product_id) e[`machines.${i}.product_id`] = 'Select the product.'
+        if (!m.newUnit.mfr_serial_no.trim()) e[`machines.${i}.mfr_serial_no`] = 'Enter the manufacturer serial.'
+      }
+      if (!m.problem.trim()) e[`machines.${i}.problem`] = 'Describe the complaint.'
+    })
     if (standby === null) e.standby_needed = 'Answer this question.'
     setErrors(e)
     return Object.keys(e).length === 0
@@ -128,25 +154,33 @@ export default function RepairInPage() {
     const fd = new FormData()
     fd.append('hospital_id', hospitalId)
     if (doctorId) fd.append('doctor_id', doctorId)
-    if (unit) fd.append('unit_id', unit.id)
-    if (newUnit) {
-      fd.append('product_id', newUnit.product_id)
-      fd.append('mfr_serial_no', newUnit.mfr_serial_no.trim())
-    }
-    fd.append('problem', problem.trim())
-    if (condition.trim()) fd.append('condition_notes', condition.trim())
+    fd.append('received_at_office', atOffice ? '1' : '0')
+    machines.forEach((m, i) => {
+      if (m.unit) fd.append(`machines[${i}][unit_id]`, m.unit.id)
+      if (m.newUnit) {
+        fd.append(`machines[${i}][product_id]`, m.newUnit.product_id)
+        fd.append(`machines[${i}][mfr_serial_no]`, m.newUnit.mfr_serial_no.trim())
+      }
+      fd.append(`machines[${i}][problem]`, m.problem.trim())
+      if (m.condition.trim()) fd.append(`machines[${i}][condition_notes]`, m.condition.trim())
+      accessoryListBody(m.accessories).forEach((a, k) => {
+        fd.append(`machines[${i}][accessories][${k}][name]`, a.name)
+        fd.append(`machines[${i}][accessories][${k}][qty]`, a.qty)
+      })
+    })
     if (notes.trim()) fd.append('notes', notes.trim())
     fd.append('standby_needed', standby ? '1' : '0')
     photos.forEach((p) => fd.append('photos[]', p.file))
 
     try {
       const res = await createRepair(fd).unwrap()
+      const registered = machines.some((m) => m.newUnit)
       toast.success(
-        res.data.registered_here
-          ? `Machine registered as ${res.data.unit.serial_no}. Print its label.`
-          : 'Repair-in saved.'
+        atOffice
+          ? registered ? 'Repair saved. New machines are registered: print their labels.' : 'Repair saved.'
+          : 'Repair booked. Now schedule the pickup.'
       )
-      navigate(`/repairs/${res.data.id}`)
+      navigate(atOffice ? `/repairs/${res.data.id}` : `/repairs/${res.data.id}?pickup=1`)
     } catch (err) {
       const fieldErrors = err?.data?.errors
       if (fieldErrors) {
@@ -186,6 +220,7 @@ export default function RepairInPage() {
                 <option key={h.value} value={h.value}>{h.label}</option>
               ))}
             </select>
+            <p className="mt-1 text-xs text-slate-500">Scan / search a machine first and its hospital and doctor fill in by themselves.</p>
             <FieldError error={errors.hospital_id} />
           </div>
           <div>
@@ -198,148 +233,184 @@ export default function RepairInPage() {
             </select>
             <FieldError error={errors.doctor_id} />
           </div>
+          <div className="sm:col-span-2">
+            <p className="label mb-1.5">How does it reach us?</p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="how" checked={!atOffice} onChange={() => setAtOffice(false)} className="h-4 w-4" />
+                We pick it up (schedule the pickup next)
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="how" checked={atOffice} onChange={() => setAtOffice(true)} className="h-4 w-4" />
+                Customer brought it to the office
+              </label>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              {atOffice
+                ? 'The machines go under repair now.'
+                : 'The machines stay at the hospital until our staff collect them (scan the label); the office then marks them received and they go under repair.'}
+            </p>
+          </div>
         </div>
 
-        {/* 2. Machine */}
-        <div className="card space-y-4 p-5">
-          <h2 className="font-semibold">Machine</h2>
-
-          {!unit && !newUnit && (
-            <div>
-              <div className="flex gap-2">
-                <input
-                  ref={searchRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && runSearch(e)}
-                  maxLength={100}
-                  autoFocus
-                  placeholder="Scan QR or type our serial / manufacturer serial"
-                  className={`input font-mono ${errors.unit_id ? 'input-error' : ''}`}
-                />
-                <button type="button" onClick={runSearch} disabled={searching || !query.trim()} className="btn btn-secondary">
-                  <Search size={16} /> {searching ? 'Searching...' : 'Search'}
-                </button>
+        {/* 2. Machines */}
+        {machines.map((m, i) => {
+          const ownerMismatch = m.unit?.owner_hospital && hospitalId && String(m.unit.owner_hospital.id) !== String(hospitalId)
+          return (
+            <div key={m.key} className="card space-y-4 p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">Machine {machines.length > 1 ? i + 1 : ''}</h2>
+                {machines.length > 1 && (
+                  <button type="button" onClick={() => setMachines((list) => list.filter((_, j) => j !== i))} className="btn btn-secondary btn-sm">
+                    <Trash2 size={14} /> Remove
+                  </button>
+                )}
               </div>
-              <FieldError error={errors.unit_id} />
 
-              {matches.length > 1 && (
-                <div className="mt-3 space-y-2">
-                  <p className="text-sm text-slate-600">Several machines match. Pick one:</p>
-                  {matches.map((m) => (
-                    <button
-                      type="button"
-                      key={m.id}
-                      onClick={() => setUnit(m)}
-                      className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm hover:bg-slate-50"
-                    >
-                      <span>
-                        <span className="font-mono">{m.serial_no}</span> · {m.product?.name}
-                      </span>
-                      <UnitStatusBadge status={m.status} />
+              {!m.unit && !m.newUnit && (
+                <div>
+                  <div className="flex gap-2">
+                    <input
+                      value={m.query}
+                      onChange={(e) => patch(i, { query: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          runSearch(i)
+                        }
+                      }}
+                      maxLength={100}
+                      autoFocus={i === machines.length - 1}
+                      placeholder="Scan QR or type our serial / manufacturer serial"
+                      className={`input font-mono ${errors[`machines.${i}.unit_id`] ? 'input-error' : ''}`}
+                    />
+                    <button type="button" onClick={() => runSearch(i)} disabled={m.searching || !m.query.trim()} className="btn btn-secondary">
+                      <Search size={16} /> {m.searching ? 'Searching...' : 'Search'}
                     </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {unit && (
-            <div className="space-y-3 rounded-lg border bg-slate-50 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold">{unit.serial_no}</span>
-                    <UnitStatusBadge status={unit.status} />
                   </div>
-                  <div className="text-sm">{unit.product?.name} · {unit.product?.manufacturer?.name}</div>
-                  <div className="text-xs text-slate-500">
-                    Mfr serial <span className="font-mono">{unit.mfr_serial_no}</span> · with {holderText(unit.holder)}
-                    {unit.owner_hospital ? ` · owner ${unit.owner_hospital.name}` : ''}
+                  <FieldError error={errors[`machines.${i}.unit_id`]} />
+
+                  {m.searched && m.matches.length > 1 && (
+                    <div className="mt-3 space-y-2">
+                      <p className="text-sm text-slate-600">Several machines match. Pick one:</p>
+                      {m.matches.map((u) => (
+                        <button
+                          type="button"
+                          key={u.id}
+                          onClick={() => choose(i, u)}
+                          className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm hover:bg-slate-50"
+                        >
+                          <span>
+                            <span className="font-mono">{u.serial_no}</span> · {u.product?.name}
+                          </span>
+                          <UnitStatusBadge status={u.status} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {m.unit && (
+                <div className="space-y-3 rounded-lg border bg-slate-50 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold">{m.unit.serial_no}</span>
+                        <UnitStatusBadge status={m.unit.status} />
+                      </div>
+                      <div className="text-sm">{m.unit.product?.name} · {m.unit.product?.manufacturer?.name}</div>
+                      <div className="text-xs text-slate-500">
+                        Mfr serial <span className="font-mono">{m.unit.mfr_serial_no}</span> · with {holderText(m.unit.holder)}
+                        {m.unit.owner_hospital ? ` · owner ${m.unit.owner_hospital.name}` : ''}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => resetMachine(i)} className="btn btn-secondary btn-sm">
+                      <X size={14} /> Change
+                    </button>
+                  </div>
+                  <WarrantyInfo warranty={m.unit.warranty} />
+                  {blocked(m) && (
+                    <p className="text-sm text-red-600">
+                      This unit is “{m.unit.status.label}”. Only a machine that is with a customer (sold or delivered after repair) can come in for repair.
+                    </p>
+                  )}
+                  {!blocked(m) && ownerMismatch && (
+                    <p className="text-sm text-amber-700">Note: this machine belongs to {m.unit.owner_hospital.name}, not the selected hospital.</p>
+                  )}
+                  <FieldError error={errors[`machines.${i}.unit_id`]} />
+                </div>
+              )}
+
+              {m.newUnit && (
+                <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="text-sm text-amber-800">
+                      No machine found for “{m.searched}”. Register it as the hospital's machine; our serial and label are generated on save.
+                    </p>
+                    <button type="button" onClick={() => resetMachine(i)} className="btn btn-secondary btn-sm">
+                      <X size={14} /> Search again
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label mb-1.5 block">Product</label>
+                      <select
+                        value={m.newUnit.product_id}
+                        onChange={(e) => (patch(i, { newUnit: { ...m.newUnit, product_id: e.target.value } }), clearError(`machines.${i}.product_id`))}
+                        className={`input ${errors[`machines.${i}.product_id`] ? 'input-error' : ''}`}
+                      >
+                        <option value="">Select product</option>
+                        {(products?.data ?? []).map((p) => (
+                          <option key={p.value} value={p.value}>{p.label} — {p.manufacturer}</option>
+                        ))}
+                      </select>
+                      <FieldError error={errors[`machines.${i}.product_id`]} />
+                    </div>
+                    <div>
+                      <label className="label mb-1.5 block">Manufacturer serial</label>
+                      <input
+                        value={m.newUnit.mfr_serial_no}
+                        onChange={(e) => (patch(i, { newUnit: { ...m.newUnit, mfr_serial_no: e.target.value } }), clearError(`machines.${i}.mfr_serial_no`))}
+                        maxLength={100}
+                        className={`input font-mono ${errors[`machines.${i}.mfr_serial_no`] ? 'input-error' : ''}`}
+                      />
+                      <FieldError error={errors[`machines.${i}.mfr_serial_no`]} />
+                    </div>
                   </div>
                 </div>
-                <button type="button" onClick={resetMachine} className="btn btn-secondary btn-sm">
-                  <X size={14} /> Change
-                </button>
-              </div>
-              <WarrantyInfo warranty={unit.warranty} />
-              {unitBlocked && (
-                <p className="text-sm text-red-600">
-                  This unit is “{unit.status.label}”. Only a machine that is with a customer (sold or delivered after repair) can come in for repair.
-                </p>
               )}
-              {!unitBlocked && ownerMismatch && (
-                <p className="text-sm text-amber-700">Note: this machine belongs to {unit.owner_hospital.name}, not the selected hospital.</p>
-              )}
-              <FieldError error={errors.unit_id} />
-            </div>
-          )}
 
-          {newUnit && (
-            <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="text-sm text-amber-800">
-                  No machine found for “{searched}”. Register it as the hospital's machine; our serial and label are generated on save.
-                </p>
-                <button type="button" onClick={resetMachine} className="btn btn-secondary btn-sm">
-                  <X size={14} /> Search again
-                </button>
+              <div>
+                <label className="label mb-1.5 block">Complaint</label>
+                <textarea
+                  rows={2}
+                  maxLength={2000}
+                  value={m.problem}
+                  onChange={(e) => (patch(i, { problem: e.target.value }), clearError(`machines.${i}.problem`))}
+                  className={`input ${errors[`machines.${i}.problem`] ? 'input-error' : ''}`}
+                />
+                <FieldError error={errors[`machines.${i}.problem`]} />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="label mb-1.5 block">Product</label>
-                  <select
-                    value={newUnit.product_id}
-                    onChange={(e) => {
-                      setNewUnit((n) => ({ ...n, product_id: e.target.value }))
-                      clearError('product_id')
-                    }}
-                    className={`input ${errors.product_id ? 'input-error' : ''}`}
-                  >
-                    <option value="">Select product</option>
-                    {(products?.data ?? []).map((p) => (
-                      <option key={p.value} value={p.value}>{p.label} — {p.manufacturer}</option>
-                    ))}
-                  </select>
-                  <FieldError error={errors.product_id} />
-                </div>
-                <div>
-                  <label className="label mb-1.5 block">Manufacturer serial</label>
-                  <input
-                    value={newUnit.mfr_serial_no}
-                    onChange={(e) => {
-                      setNewUnit((n) => ({ ...n, mfr_serial_no: e.target.value }))
-                      clearError('mfr_serial_no')
-                    }}
-                    maxLength={100}
-                    className={`input font-mono ${errors.mfr_serial_no ? 'input-error' : ''}`}
-                  />
-                  <FieldError error={errors.mfr_serial_no} />
-                </div>
+              <div>
+                <label className="label mb-1.5 block">Condition at receipt (optional)</label>
+                <textarea rows={2} maxLength={2000} value={m.condition} onChange={(e) => patch(i, { condition: e.target.value })} placeholder="Scratches, missing parts..." className="input" />
               </div>
+              <AccessoryListInput value={m.accessories} onChange={(accessories) => patch(i, { accessories })} />
             </div>
-          )}
-        </div>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => setMachines((list) => [...list, newMachine()])}
+          disabled={machines.length >= MAX_MACHINES}
+          className="btn btn-secondary"
+        >
+          <Plus size={16} /> Add another machine
+        </button>
 
-        {/* 3. Complaint */}
+        {/* 3. Job details */}
         <div className="card space-y-4 p-5">
-          <h2 className="font-semibold">Complaint and condition</h2>
-          <div>
-            <label className="label mb-1.5 block">Complaint</label>
-            <textarea
-              rows={3}
-              maxLength={2000}
-              value={problem}
-              onChange={(e) => (setProblem(e.target.value), clearError('problem'))}
-              className={`input ${errors.problem ? 'input-error' : ''}`}
-            />
-            <FieldError error={errors.problem} />
-          </div>
-          <div>
-            <label className="label mb-1.5 block">Condition at receipt (optional)</label>
-            <textarea rows={2} maxLength={2000} value={condition} onChange={(e) => setCondition(e.target.value)} placeholder="Scratches, missing parts, accessories received..." className="input" />
-            <FieldError error={errors.condition_notes} />
-          </div>
           <div>
             <label className="label mb-1.5 block">Notes (optional)</label>
             <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className="input" />
@@ -403,8 +474,8 @@ export default function RepairInPage() {
         </div>
 
         <div className="flex justify-end">
-          <button type="submit" disabled={saving || unitBlocked} className="btn btn-primary">
-            {saving ? 'Saving...' : 'Save repair-in'}
+          <button type="submit" disabled={saving || machines.some(blocked)} className="btn btn-primary">
+            {saving ? 'Saving...' : atOffice ? 'Save repair-in' : 'Save and schedule pickup'}
           </button>
         </div>
       </form>

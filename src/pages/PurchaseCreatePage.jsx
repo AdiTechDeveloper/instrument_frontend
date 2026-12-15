@@ -1,140 +1,135 @@
-import { useMemo } from 'react'
-import { useFieldArray, useForm, useWatch } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { useCreatePurchaseMutation, useGetProductOptionsQuery } from '../../features/inventory/inventoryApi'
-import FormField from '../componenets/ui/FormField'
-import FormTextarea from '../componenets/ui/FormTextarea'
+import { useGetManufacturerOptionsQuery } from '../../features/manufacturers/manufacturersApi'
 import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
 
-const MAX_SERIALIZED = 200
+const MAX_SERIALS = 200
 const COST_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
-
-// Textarea ki har line ek manufacturer serial (barcode scanner bhi Enter daalta hai)
-const splitSerials = (text) =>
-  (text ?? '')
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean)
+// Machine ki plate par jo serial hota hai: letters, numbers aur - / . _ (space nahi). Backend bhi yahi check karta hai.
+const SERIAL_ALLOWED = /[^A-Za-z0-9\-/._]/g
+const SERIAL_RE = /^[A-Za-z0-9][A-Za-z0-9\-/._]*$/
 
 const today = () => new Date().toISOString().slice(0, 10)
+const newKey = () => crypto.randomUUID()
+const newSerial = () => ({ key: newKey(), value: '' })
+const newLine = () => ({ key: newKey(), product_id: '', qty: '1', unit_cost: '', serials: [newSerial()] })
+const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
-const makeSchema = (productTypes, showCost) =>
-  z.object({
-    supplier_name: z.string().trim().min(1, 'Supplier is required').max(150),
-    invoice_no: z.string().trim().min(1, 'Invoice no is required').max(50),
-    invoice_date: z
-      .string()
-      .min(1, 'Invoice date is required')
-      .refine((d) => d <= today(), 'Invoice date cannot be in the future'),
-    notes: z.string().max(1000).optional(),
-    items: z
-      .array(
-        z
-          .object({
-            product_id: z.string().min(1, 'Select a product'),
-            qty: z.string().optional(),
-            unit_cost: z.string().optional(),
-            serials_text: z.string().optional(),
-          })
-          .superRefine((line, ctx) => {
-            const type = productTypes[line.product_id]
-            if (showCost) {
-              const c = Number(line.unit_cost)
-              if (line.unit_cost === '' || line.unit_cost === undefined || Number.isNaN(c) || c < 0) {
-                ctx.addIssue({ code: 'custom', path: ['unit_cost'], message: 'Enter the cost' })
-              } else if (!/^\d+(\.\d{1,2})?$/.test(line.unit_cost)) {
-                ctx.addIssue({ code: 'custom', path: ['unit_cost'], message: 'At most 2 decimals' })
-              }
-            }
-            if (type === 'serialized') {
-              const serials = splitSerials(line.serials_text)
-              if (serials.length === 0) {
-                ctx.addIssue({ code: 'custom', path: ['serials_text'], message: 'Enter one serial per machine' })
-              } else if (serials.length > MAX_SERIALIZED) {
-                ctx.addIssue({ code: 'custom', path: ['serials_text'], message: `At most ${MAX_SERIALIZED} machines per line` })
-              } else {
-                const lower = serials.map((s) => s.toLowerCase())
-                const dup = serials.find((s, i) => lower.indexOf(s.toLowerCase()) !== i)
-                if (dup) ctx.addIssue({ code: 'custom', path: ['serials_text'], message: `Serial ${dup} is entered twice` })
-                const long = serials.find((s) => s.length > 100)
-                if (long) ctx.addIssue({ code: 'custom', path: ['serials_text'], message: 'A serial can be at most 100 characters' })
-              }
-            } else if (type === 'batch') {
-              const q = Number(line.qty)
-              if (!Number.isInteger(q) || q < 1) {
-                ctx.addIssue({ code: 'custom', path: ['qty'], message: 'Enter a quantity of 1 or more' })
-              }
-            }
-          })
-      )
-      .min(1, 'Add at least one line')
-      .max(100, 'At most 100 lines'),
-  })
-
-const EMPTY_LINE = { product_id: '', qty: '1', unit_cost: '', serials_text: '' }
-
+/**
+ * Purchase: hum seedha manufacturer se kharidte hain. Pehle manufacturer chuno, phir sirf usi ke products aate hain.
+ * Machine (serialized) ke har piece ka manufacturer serial alag box mein ("+ Add serial"). Barcode scanner se
+ * scan karke Enter dabao to agla khaali box apne aap khul jaata hai.
+ */
 export default function PurchaseCreatePage() {
   const navigate = useNavigate()
   const { can } = usePermission()
   const showCost = can('prices.view')
 
-  const { data: productData } = useGetProductOptionsQuery({ is_active: true })
-  const products = useMemo(() => productData?.data ?? [], [productData])
-  const productTypes = useMemo(() => Object.fromEntries(products.map((p) => [String(p.value), p.type])), [products])
+  const [manufacturerId, setManufacturerId] = useState('')
+  const [invoiceNo, setInvoiceNo] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState(today())
+  const [notes, setNotes] = useState('')
+  const [lines, setLines] = useState([newLine()])
+  const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
-  const schema = useMemo(() => makeSchema(productTypes, showCost), [productTypes, showCost])
+  const { data: manufacturers } = useGetManufacturerOptionsQuery()
+  const { data: productData } = useGetProductOptionsQuery(
+    { is_active: true, manufacturer_id: manufacturerId },
+    { skip: !manufacturerId }
+  )
   const [createPurchase, { isLoading }] = useCreatePurchaseMutation()
 
-  const {
-    register,
-    control,
-    handleSubmit,
-    setError,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(schema),
-    defaultValues: { supplier_name: '', invoice_no: '', invoice_date: today(), notes: '', items: [EMPTY_LINE] },
-  })
-  const { fields, append, remove } = useFieldArray({ control, name: 'items' })
-  const lines = useWatch({ control, name: 'items' })
+  const activeManufacturers = (manufacturers?.data ?? []).filter((m) => !m.label.endsWith('(inactive)'))
+  const products = useMemo(() => productData?.data ?? [], [productData])
+  const productType = (id) => products.find((p) => String(p.value) === String(id))?.type
 
-  const lineQty = (line) =>
-    productTypes[line?.product_id] === 'serialized' ? splitSerials(line?.serials_text).length : Number(line?.qty) || 0
-  const total = (lines ?? []).reduce((sum, l) => sum + lineQty(l) * (Number(l?.unit_cost) || 0), 0)
+  // ---- line helpers
+  const patchLine = (i, patch) => setLines((list) => list.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  const patchSerial = (i, k, value) =>
+    setLines((list) => list.map((l, j) => (j === i ? { ...l, serials: l.serials.map((s, n) => (n === k ? { ...s, value } : s)) } : l)))
+  const addSerial = (i) => {
+    const serial = newSerial()
+    setLines((list) => list.map((l, j) => (j === i ? { ...l, serials: [...l.serials, serial] } : l)))
+    // Naye box par cursor
+    requestAnimationFrame(() => document.getElementById(`serial-${serial.key}`)?.focus())
+  }
+  const removeSerial = (i, k) =>
+    setLines((list) => list.map((l, j) => (j === i ? { ...l, serials: l.serials.length > 1 ? l.serials.filter((_, n) => n !== k) : [newSerial()] } : l)))
 
-  // Server ke 422 errors form fields par. items.0.mfr_serials.3 -> us line ka serials box.
-  const applyErrors = (payload) => {
-    const errs = payload?.errors ?? {}
-    Object.entries(errs).forEach(([key, messages]) => {
-      const m = key.match(/^items\.(\d+)\.(mfr_serials|qty|unit_cost|product_id)/)
-      if (m) {
-        const field = m[2] === 'mfr_serials' || (m[2] === 'qty' && productTypes[lines?.[m[1]]?.product_id] === 'serialized')
-          ? 'serials_text'
-          : m[2]
-        setError(`items.${m[1]}.${field}`, { type: 'server', message: messages[0] })
-      } else {
-        setError(key, { type: 'server', message: messages[0] })
-      }
-    })
-    return Object.keys(errs).length > 0
+  const lineQty = (l) => (productType(l.product_id) === 'serialized' ? l.serials.filter((s) => s.value.trim()).length : Number(l.qty) || 0)
+  const total = lines.reduce((sum, l) => sum + lineQty(l) * (Number(l.unit_cost) || 0), 0)
+
+  const changeManufacturer = (id) => {
+    setManufacturerId(id)
+    // Doosre manufacturer ke products is purchase mein nahi aa sakte
+    if (lines.some((l) => l.product_id)) toast('Lines cleared: choose products of the new manufacturer.', { icon: 'ℹ️' })
+    setLines([newLine()])
+    setErrors({})
   }
 
-  const onSubmit = async (values) => {
+  // ---- validation (backend bhi yahi rules check karta hai)
+  const validate = () => {
+    const e = {}
+    if (!manufacturerId) e.manufacturer_id = 'Choose the manufacturer'
+    if (!invoiceNo.trim()) e.invoice_no = 'Invoice no is required'
+    if (!invoiceDate) e.invoice_date = 'Invoice date is required'
+    else if (invoiceDate > today()) e.invoice_date = 'Invoice date cannot be in the future'
+    if (lines.length === 0) e.items = 'Add at least one line'
+
+    const seen = new Map() // "productId|serial" -> pehli jagah
+    lines.forEach((l, i) => {
+      const type = productType(l.product_id)
+      if (!l.product_id) e[`items.${i}.product_id`] = 'Select a product'
+      if (showCost) {
+        if (!/^\d+(\.\d{1,2})?$/.test(l.unit_cost)) e[`items.${i}.unit_cost`] = 'Enter the cost (max 2 decimals)'
+      }
+      if (type === 'serialized') {
+        const filled = l.serials.filter((s) => s.value.trim())
+        if (filled.length === 0) e[`items.${i}.mfr_serials`] = 'Add at least one serial number'
+        if (l.serials.length > MAX_SERIALS) e[`items.${i}.mfr_serials`] = `At most ${MAX_SERIALS} machines per line`
+        l.serials.forEach((s, k) => {
+          const v = s.value.trim()
+          if (!v) {
+            // Khaali box: agar aur serial bhare hain to bas bata do (ya hata do)
+            if (filled.length > 0) e[`items.${i}.mfr_serials.${k}`] = 'Enter the serial or remove this box'
+            return
+          }
+          if (!SERIAL_RE.test(v)) e[`items.${i}.mfr_serials.${k}`] = 'Use letters, numbers and - / . _ only'
+          else if (v.length > 100) e[`items.${i}.mfr_serials.${k}`] = 'At most 100 characters'
+          const key = `${l.product_id}|${v.toLowerCase()}`
+          if (seen.has(key)) e[`items.${i}.mfr_serials.${k}`] = `Serial ${v} is entered twice`
+          seen.set(key, true)
+        })
+      } else if (type === 'batch') {
+        const q = Number(l.qty)
+        if (!Number.isInteger(q) || q < 1) e[`items.${i}.qty`] = 'Enter a quantity of 1 or more'
+      }
+    })
+    return e
+  }
+
+  const onSubmit = async (ev) => {
+    ev.preventDefault()
+    const e = validate()
+    setErrors(e)
+    if (Object.keys(e).length) return
+
     const body = {
-      supplier_name: values.supplier_name.trim(),
-      invoice_no: values.invoice_no.trim(),
-      invoice_date: values.invoice_date,
-      notes: values.notes?.trim() || null,
-      items: values.items.map((l) => {
-        const serialized = productTypes[l.product_id] === 'serialized'
-        const serials = serialized ? splitSerials(l.serials_text) : undefined
+      manufacturer_id: Number(manufacturerId),
+      invoice_no: invoiceNo.trim(),
+      invoice_date: invoiceDate,
+      notes: notes.trim() || null,
+      items: lines.map((l) => {
+        const serialized = productType(l.product_id) === 'serialized'
+        const serials = serialized ? l.serials.map((s) => s.value.trim()).filter(Boolean) : undefined
         return {
           product_id: Number(l.product_id),
           qty: serialized ? serials.length : Number(l.qty),
@@ -150,9 +145,27 @@ export default function PurchaseCreatePage() {
       toast.success(units ? `Purchase saved. ${units} unit(s) created.` : 'Purchase saved.')
       navigate(`/purchases/${res.data.id}`)
     } catch (err) {
-      if (!applyErrors(err?.data) && err?.status === 422) toast.error(err.data?.message ?? 'Please check the form.')
+      if (err?.data?.errors) {
+        // Backend ke keys same hain (items.0.mfr_serials.2 = line 1 ka teesra serial box).
+        // Serial ke index khaali boxes hata kar hote hain, isliye unhe asli box par map karte hain.
+        const mapped = {}
+        Object.entries(err.data.errors).forEach(([k, v]) => {
+          const m = k.match(/^items\.(\d+)\.mfr_serials\.(\d+)$/)
+          if (m) {
+            const line = lines[Number(m[1])]
+            const filledIdx = line?.serials.map((s, n) => (s.value.trim() ? n : -1)).filter((n) => n >= 0)
+            mapped[`items.${m[1]}.mfr_serials.${filledIdx?.[Number(m[2])] ?? m[2]}`] = v[0]
+          } else {
+            mapped[k] = v[0]
+          }
+        })
+        setErrors(mapped)
+      }
     }
   }
+
+  const shown = /^(manufacturer_id|invoice_no|invoice_date|notes|items)/
+  const general = Object.entries(errors).filter(([k]) => !shown.test(k))
 
   return (
     <div>
@@ -161,13 +174,35 @@ export default function PurchaseCreatePage() {
         <Link to="/purchases" className="btn btn-secondary">Cancel</Link>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {general.length > 0 && (
+          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {general.map(([k, m]) => <p key={k}>{m}</p>)}
+          </div>
+        )}
+
         <div className="card grid gap-4 p-5 sm:grid-cols-3">
-          <FormField label="Supplier" maxLength={150} registration={register('supplier_name')} error={errors.supplier_name} />
-          <FormField label="Invoice no" maxLength={50} registration={register('invoice_no')} error={errors.invoice_no} />
-          <FormField label="Invoice date" type="date" max={today()} registration={register('invoice_date')} error={errors.invoice_date} />
+          <div>
+            <label className="label mb-1.5 block">Manufacturer</label>
+            <select value={manufacturerId} onChange={(e) => changeManufacturer(e.target.value)} className={`input ${errors.manufacturer_id ? 'input-error' : ''}`}>
+              <option value="">Choose manufacturer</option>
+              {activeManufacturers.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+            <Err msg={errors.manufacturer_id} />
+          </div>
+          <div>
+            <label className="label mb-1.5 block">Invoice no</label>
+            <input value={invoiceNo} maxLength={50} onChange={(e) => setInvoiceNo(e.target.value)} className={`input ${errors.invoice_no ? 'input-error' : ''}`} />
+            <Err msg={errors.invoice_no} />
+          </div>
+          <div>
+            <label className="label mb-1.5 block">Invoice date</label>
+            <input type="date" max={today()} value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className={`input ${errors.invoice_date ? 'input-error' : ''}`} />
+            <Err msg={errors.invoice_date} />
+          </div>
           <div className="sm:col-span-3">
-            <FormTextarea label="Notes (optional)" rows={2} maxLength={1000} registration={register('notes')} error={errors.notes} />
+            <label className="label mb-1.5 block">Notes (optional)</label>
+            <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className="input" />
           </div>
         </div>
 
@@ -175,66 +210,71 @@ export default function PurchaseCreatePage() {
           <div className="flex items-center justify-between border-b px-5 py-3">
             <h2 className="font-semibold">Items</h2>
             <span className="text-xs text-slate-500">
-              Serialized products: one manufacturer serial per line. Our serial and label are generated on save.
+              {manufacturerId ? 'Machines: one box per manufacturer serial. Our serial and label are made on save.' : 'Choose the manufacturer first.'}
             </span>
           </div>
 
           <div className="divide-y">
-            {fields.map((field, index) => {
-              const line = lines?.[index]
-              const type = productTypes[line?.product_id]
-              const itemErrors = errors.items?.[index]
-              const qty = lineQty(line)
-
+            {lines.map((l, i) => {
+              const type = productType(l.product_id)
+              const qty = lineQty(l)
               return (
-                <div key={field.id} className="grid gap-3 p-5 md:grid-cols-12">
+                <div key={l.key} className="grid gap-3 p-5 md:grid-cols-12">
                   <div className="md:col-span-5">
                     <label className="label mb-1.5 block">Product</label>
-                    <select {...register(`items.${index}.product_id`)} className={`input ${itemErrors?.product_id ? 'input-error' : ''}`}>
-                      <option value="">Select product</option>
+                    <select
+                      value={l.product_id}
+                      disabled={!manufacturerId}
+                      onChange={(e) => patchLine(i, { product_id: e.target.value, serials: [newSerial()], qty: '1' })}
+                      className={`input ${errors[`items.${i}.product_id`] ? 'input-error' : ''}`}
+                    >
+                      <option value="">{manufacturerId ? (products.length ? 'Select product' : 'No active products of this manufacturer') : 'Choose manufacturer first'}</option>
                       {products.map((p) => (
-                        <option key={p.value} value={p.value}>
-                          {p.label} — {p.manufacturer} {p.type === 'batch' ? '(qty)' : ''}
-                        </option>
+                        <option key={p.value} value={p.value}>{p.label} {p.type === 'batch' ? '(qty)' : ''}</option>
                       ))}
                     </select>
-                    {itemErrors?.product_id && <p className="mt-1 text-xs text-red-600">{itemErrors.product_id.message}</p>}
+                    <Err msg={errors[`items.${i}.product_id`]} />
                     {type && (
                       <span className={`badge mt-2 ${type === 'batch' ? 'badge-purple' : 'badge-blue'}`}>
-                        {type === 'batch' ? 'Counted by quantity' : 'One unit per serial'}
+                        {type === 'batch' ? 'Counted by quantity' : 'One serial per machine'}
                       </span>
                     )}
                   </div>
 
                   <div className="md:col-span-2">
+                    <label className="label mb-1.5 block">Qty</label>
                     {type === 'serialized' ? (
-                      <>
-                        <label className="label mb-1.5 block">Qty</label>
-                        <div className="input bg-slate-50">{qty}</div>
-                      </>
+                      <div className="input bg-slate-50">{qty}</div>
                     ) : (
-                      <FormField label="Qty" type="number" min={1} registration={register(`items.${index}.qty`)} error={itemErrors?.qty} />
+                      <input
+                        inputMode="numeric"
+                        value={l.qty}
+                        onChange={(e) => patchLine(i, { qty: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                        className={`input ${errors[`items.${i}.qty`] ? 'input-error' : ''}`}
+                      />
                     )}
+                    <Err msg={errors[`items.${i}.qty`]} />
                   </div>
 
                   {showCost && (
                     <div className="md:col-span-2">
-                      <FormField
-                        label="Unit cost (₹)"
-                        filter={COST_FILTER}
+                      <label className="label mb-1.5 block">Unit cost (₹)</label>
+                      <input
                         inputMode="decimal"
-                        registration={register(`items.${index}.unit_cost`)}
-                        error={itemErrors?.unit_cost}
+                        value={l.unit_cost}
+                        onChange={(e) => patchLine(i, { unit_cost: COST_FILTER.fn(e.target.value) })}
+                        className={`input ${errors[`items.${i}.unit_cost`] ? 'input-error' : ''}`}
                       />
+                      <Err msg={errors[`items.${i}.unit_cost`]} />
                     </div>
                   )}
 
-                  <div className={`${showCost ? 'md:col-span-2' : 'md:col-span-4'} flex items-end justify-between gap-2`}>
-                    {showCost && <div className="pb-2 text-sm text-slate-600">{money(qty * (Number(line?.unit_cost) || 0))}</div>}
+                  <div className={`${showCost ? 'md:col-span-3' : 'md:col-span-5'} flex items-end justify-between gap-2`}>
+                    {showCost && <div className="pb-2 text-sm text-slate-600">{money(qty * (Number(l.unit_cost) || 0))}</div>}
                     <button
                       type="button"
-                      onClick={() => remove(index)}
-                      disabled={fields.length === 1}
+                      onClick={() => setLines((list) => list.filter((_, j) => j !== i))}
+                      disabled={lines.length === 1}
                       className="btn btn-secondary btn-sm ml-auto"
                       aria-label="Remove line"
                     >
@@ -244,13 +284,47 @@ export default function PurchaseCreatePage() {
 
                   {type === 'serialized' && (
                     <div className="md:col-span-12">
-                      <FormTextarea
-                        label={`Manufacturer serials (${qty})`}
-                        rows={Math.min(8, Math.max(3, qty + 1))}
-                        placeholder={'SN-0001\nSN-0002'}
-                        registration={register(`items.${index}.serials_text`)}
-                        error={itemErrors?.serials_text}
-                      />
+                      <label className="label mb-1.5 block">Manufacturer serial numbers ({qty})</label>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {l.serials.map((s, k) => {
+                          const err = errors[`items.${i}.mfr_serials.${k}`]
+                          return (
+                            <div key={s.key}>
+                              <div className="flex gap-1">
+                                <span className="flex w-8 shrink-0 items-center justify-center text-xs text-slate-400">{k + 1}.</span>
+                                <input
+                                  id={`serial-${s.key}`}
+                                  value={s.value}
+                                  maxLength={100}
+                                  placeholder="e.g. SN-10045"
+                                  onChange={(e) => patchSerial(i, k, e.target.value.replace(SERIAL_ALLOWED, ''))}
+                                  onKeyDown={(e) => {
+                                    // Scanner Enter bhejta hai: agla box khol do (form submit nahi)
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault()
+                                      if (s.value.trim() && l.serials.length < MAX_SERIALS) addSerial(i)
+                                    }
+                                  }}
+                                  className={`input font-mono ${err ? 'input-error' : ''}`}
+                                />
+                                <button type="button" onClick={() => removeSerial(i, k)} className="btn btn-secondary btn-sm" aria-label="Remove serial">
+                                  <X size={14} />
+                                </button>
+                              </div>
+                              {err && <p className="mt-1 pl-9 text-xs text-red-600">{err}</p>}
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => addSerial(i)}
+                        disabled={l.serials.length >= MAX_SERIALS}
+                        className="btn btn-secondary btn-sm mt-3"
+                      >
+                        <Plus size={14} /> Add serial
+                      </button>
+                      <Err msg={errors[`items.${i}.mfr_serials`]} />
                     </div>
                   )}
                 </div>
@@ -259,10 +333,10 @@ export default function PurchaseCreatePage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
-            <button type="button" onClick={() => append(EMPTY_LINE)} disabled={fields.length >= 100} className="btn btn-secondary btn-sm">
+            <button type="button" onClick={() => setLines((list) => [...list, newLine()])} disabled={!manufacturerId || lines.length >= 100} className="btn btn-secondary btn-sm">
               <Plus size={14} /> Add line
             </button>
-            {errors.items?.message && <p className="text-xs text-red-600">{errors.items.message}</p>}
+            {errors.items && <p className="text-xs text-red-600">{errors.items}</p>}
             {showCost && (
               <p className="text-sm">
                 Total: <span className="font-semibold">{money(total)}</span>

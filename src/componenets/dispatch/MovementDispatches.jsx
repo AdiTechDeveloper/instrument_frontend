@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import Modal from '../ui/Modal'
 import DispatchCard from './DispatchCard'
 import DispatchFormModal from './DispatchFormModal'
+import LentAccessories from './LentAccessories'
 import { COLLECTABLE_FROM } from '../../lib/dispatch'
 import { useGetHospitalOptionsQuery } from '../../../features/hospitals/hospitalsApi'
 import { useGetDoctorOptionsQuery } from '../../../features/inventory/inventoryApi'
@@ -75,9 +76,9 @@ function TransferModal({ movement, onClose }) {
  * Kisi bhi movement ka dispatch hissa: Deliver / Schedule pickup / Transfer buttons aur saari dispatches.
  * Movement page aur Repair detail page dono isse use karte hain.
  */
-export default function MovementDispatches({ movementId, autoDeliver = false }) {
+export default function MovementDispatches({ movementId, autoDeliver = false, autoPickup = false }) {
   const { data, isLoading } = useGetMovementQuery(movementId)
-  const [form, setForm] = useState(autoDeliver ? 'deliver' : null)
+  const [form, setForm] = useState(autoDeliver ? 'deliver' : autoPickup ? 'pickup' : null)
   const [transferOpen, setTransferOpen] = useState(false)
   const m = data?.data
 
@@ -87,6 +88,12 @@ export default function MovementDispatches({ movementId, autoDeliver = false }) 
   const pickupUnits = m.items
     .filter((i) => i.unit && !i.returned_at && (COLLECTABLE_FROM[m.type.value] ?? []).includes(i.unit.status.value))
     .map((i) => ({ id: i.unit.id, serial_no: i.unit.serial_no, product: i.product }))
+  // Repair job: sirf woh machines wapas bhejo jo office mein ready hain (baaki vendor par / abhi customer ke paas)
+  const deliverUnits = m.type.value === 'repair_in'
+    ? m.items
+        .filter((i) => i.unit && !i.returned_at && ['under_repair', 'reserved'].includes(i.unit.status.value))
+        .map((i) => ({ id: i.unit.id, serial_no: i.unit.serial_no, product: i.product }))
+    : []
   const deliverText = m.type.value === 'repair_in' ? 'Send back to customer' : m.type.value === 'repair_out' ? 'Send to vendor' : 'Deliver'
 
   return (
@@ -106,6 +113,8 @@ export default function MovementDispatches({ movementId, autoDeliver = false }) 
         </div>
       </div>
 
+      <LentAccessories movement={m} />
+
       {m.dispatches.length === 0 ? (
         <p className="text-sm text-slate-500">No deliveries or pickups yet.</p>
       ) : (
@@ -118,7 +127,13 @@ export default function MovementDispatches({ movementId, autoDeliver = false }) 
 
       {/* Form tabhi khule jab backend bhi allow kare (autoDeliver URL se aata hai) */}
       {form && m.can[form] && (
-        <DispatchFormModal movementId={m.id} direction={form} pickupUnits={pickupUnits} onClose={() => setForm(null)} />
+        <DispatchFormModal
+          movementId={m.id}
+          direction={form}
+          pickupUnits={form === 'pickup' ? pickupUnits : deliverUnits}
+          noOtp={m.type.value === 'repair_out'}
+          onClose={() => setForm(null)}
+        />
       )}
       {transferOpen && <TransferModal movement={m} onClose={() => setTransferOpen(false)} />}
     </div>

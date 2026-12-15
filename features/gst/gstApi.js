@@ -7,7 +7,12 @@ export const gstApi = baseApi.injectEndpoints({
       query: () => ({ url: '/gst-states' }),
       keepUnusedDataFor: 86400,
     }),
+    // Countries for the manufacturer form (India first). Backend se, taaki validation aur list ek hi jagah se aaye.
+    getCountries: build.query({
+      query: () => ({ url: '/countries' }),
+      keepUnusedDataFor: 86400,
+    }),
   }),
 })
 
-export const { useGetGstStatesQuery } = gstApi
+export const { useGetGstStatesQuery, useGetCountriesQuery } = gstApi

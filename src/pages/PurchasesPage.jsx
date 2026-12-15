@@ -49,7 +49,7 @@ export default function PurchasesPage() {
               setPage(1)
             }}
             maxLength={100}
-            placeholder="Search supplier or invoice no"
+            placeholder="Search manufacturer or invoice no"
             className="input max-w-xs"
           />
           <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -80,7 +80,7 @@ export default function PurchasesPage() {
             <thead>
               <tr>
                 <th className="px-4 py-3">Invoice date</th>
-                <th className="px-4 py-3">Supplier</th>
+                <th className="px-4 py-3">Manufacturer</th>
                 <th className="px-4 py-3">Invoice no</th>
                 <th className="px-4 py-3">Lines / qty</th>
                 {showCost && <th className="px-4 py-3 text-right">Total cost</th>}
@@ -112,7 +112,7 @@ export default function PurchasesPage() {
                 <tr key={p.id} className="border-t">
                   <td className="whitespace-nowrap px-4 py-3">{formatDate(p.invoice_date)}</td>
                   <td className="px-4 py-3">
-                    <Link to={`/purchases/${p.id}`} className="link-action">{p.supplier_name}</Link>
+                    <Link to={`/purchases/${p.id}`} className="link-action">{p.manufacturer?.name ?? p.supplier_name}</Link>
                   </td>
                   <td className="px-4 py-3">{p.invoice_no}</td>
                   <td className="px-4 py-3">

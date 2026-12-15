@@ -36,7 +36,7 @@ export default function StandbyPage() {
 
       <div className="card">
         <div className="border-b p-4">
-          <input value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} maxLength={100} placeholder="Hospital or serial (customer or standby unit)" className="input max-w-sm" />
+          <input value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} maxLength={100} placeholder="Hospital, product or serial (customer or standby unit)" className="input max-w-sm" />
         </div>
         <div className="overflow-x-auto">
           <table className={`data-table ${isFetching ? 'opacity-60' : ''}`}>
@@ -56,7 +56,6 @@ export default function StandbyPage() {
               )}
               {!isLoading && !isError && rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-500">No standby cases here.</td></tr>}
               {rows.map((c) => {
-                const active = c.chain.find((m) => m.id === c.active_movement_id)
                 const overdue = c.chain.some((m) => m.is_overdue)
                 return (
                   <tr key={c.id} className="border-t">
@@ -69,8 +68,12 @@ export default function StandbyPage() {
                       <div className="text-xs text-slate-500">{c.customer_unit?.product} · {c.customer_unit?.status.label}</div>
                     </td>
                     <td className="px-4 py-3">
-                      {active?.unit ? <span className="font-mono">{active.unit.serial_no}</span> : <span className="text-slate-400">-</span>}
-                      {c.chain.length > 1 && <div className="text-xs text-slate-500">{c.chain.length} units in chain</div>}
+                      {c.out_units.length ? (
+                        <span className="font-mono">{c.out_units.map((u) => u.serial_no).join(', ')}</span>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                      {c.chain.length > 1 && <div className="text-xs text-slate-500">{c.chain.length} standby sends</div>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDate(c.opened_at)}</td>
                     <td className="px-4 py-3">

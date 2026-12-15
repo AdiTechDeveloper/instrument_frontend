@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PackageCheck, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { accessoryText } from '../lib/accessories'
 
 import {
   useCancelVendorRepairMutation,
@@ -131,6 +132,7 @@ export default function VendorRepairDetailPage() {
                   {i.unit?.ownership === 'customer' && <span className="badge badge-purple">Customer{i.unit.owner ? `: ${i.unit.owner}` : ''}</span>}
                 </div>
                 <div className="text-slate-600">Problem: {i.problem}</div>
+                {i.accessories?.length > 0 && <div className="text-slate-600">With: {accessoryText(i.accessories)}</div>}
                 {i.outcome && (
                   <div>
                     <span className={`badge ${VENDOR_OUTCOME[i.outcome]?.className ?? 'badge-gray'}`}>{VENDOR_OUTCOME[i.outcome]?.label ?? i.outcome}</span>

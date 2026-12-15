@@ -43,6 +43,7 @@ import VendorRepairDetailPage from "../pages/VendorRepairDetailPage";
 import StandbyPage from "../pages/StandbyPage";
 import StandbyCreatePage from "../pages/StandbyCreatePage";
 import StandbyDetailPage from "../pages/StandbyDetailPage";
+import StandbyKeepPage from "../pages/StandbyKeepPage";
 import EmergenciesPage from "../pages/EmergenciesPage";
 import EmergencyCreatePage from "../pages/EmergencyCreatePage";
 import EmergencyDetailPage from "../pages/EmergencyDetailPage";
@@ -140,7 +141,7 @@ export const router = createBrowserRouter([
           guarded("/purchases/new", "purchases.create", <PurchaseCreatePage />),
           guarded("/purchases/:id", "purchases.view", <PurchaseDetailPage />),
           // Stock page ke andar har tab apni permission khud check karta hai
-          { path: "/stock", element: <StockPage /> },
+          guarded("/stock", ["units.view", "stock.view"], <StockPage />),
           guarded("/units/:id", "units.view", <UnitDetailPage />),
           guarded("/repairs", "repairs.view", <RepairsPage />),
           guarded("/repairs/new", "repairs.create", <RepairInPage />),
@@ -170,6 +171,7 @@ export const router = createBrowserRouter([
           guarded("/standby", "standby.view", <StandbyPage />),
           guarded("/standby/new", "standby.create", <StandbyCreatePage />),
           guarded("/standby/:id", "standby.view", <StandbyDetailPage />),
+          guarded("/standby/:id/keep", "standby.update", <StandbyKeepPage />),
           guarded("/emergencies", "emergencies.view", <EmergenciesPage />),
           guarded("/emergencies/new", "emergencies.create", <EmergencyCreatePage />),
           guarded("/emergencies/:id", "emergencies.view", <EmergencyDetailPage />),

@@ -8,7 +8,8 @@ import FormField from '../ui/FormField'
 import FormSelect from '../ui/FormSelect'
 import FormCheckbox from '../ui/FormCheckbox'
 import PermissionPicker from './PermissionPicker'
-import { nameField, emailField, phoneField } from '../../lib/validators'
+import { nameField, emailField, mobileField } from '../../lib/validators'
+import { phoneDigits } from '../../lib/inputFilters'
 import { applyServerErrors } from '../../lib/formErrors'
 import usePermission from '../../hooks/usePermission'
 import {
@@ -22,7 +23,7 @@ const buildSchema = (isEdit) =>
   z.object({
     name: nameField('Name', 150),
     email: emailField(150).transform((v) => v.toLowerCase()),
-    phone: phoneField(30),
+    phone: mobileField(),
     password: isEdit
       ? z
           .string()
@@ -75,7 +76,7 @@ function UserForm({ user, access, onClose }) {
     defaultValues: {
       name: user?.name ?? '',
       email: user?.email ?? '',
-      phone: user?.phone ?? '',
+      phone: phoneDigits(user?.phone),
       password: '',
       is_active: user?.is_active ?? true,
       role: user?.role ?? 'staff', // naye user ko kam access wala role pehle se
@@ -146,7 +147,6 @@ function UserForm({ user, access, onClose }) {
             registration={register('phone')}
             error={errors.phone}
             filter="phone"
-            maxLength={30}
           />
           <FormField
             label={isEdit ? 'New password (optional)' : 'Password'}

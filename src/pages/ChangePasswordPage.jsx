@@ -48,18 +48,15 @@ export default function ChangePasswordPage() {
     setSuccess('')
     try {
       const message = await dispatch(changePassword(values)).unwrap()
-      if (mustChange) {
-        toast.success('Password set. Welcome!')
-        navigate('/', { replace: true })
-        return
-      }
-      setSuccess(message || 'Your password was changed.')
+      // Dono case mein kaam ke baad dashboard par
+      toast.success(mustChange ? 'Password set. Welcome!' : message || 'Your password was changed.')
       reset()   // password fields saaf
+      navigate('/', { replace: true })
     } catch (payload) {
       const serverErrors = payload?.errors
       if (serverErrors) {
-        Object.entries(serverErrors).forEach(([field, messages]) => {
-          setError(field, { message: messages[0] })
+        Object.entries(serverErrors).forEach(([field, messages], i) => {
+          setError(field, { message: messages[0] }, { shouldFocus: i === 0 })
         })
       } else {
         setError('root', { message: payload?.message || 'Something went wrong' })
@@ -105,13 +102,21 @@ export default function ChangePasswordPage() {
           error={errors.password_confirmation}
         />
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="btn btn-primary"
-        >
-          {isSubmitting ? 'Updating...' : 'Update password'}
-        </button>
+        <div className="flex justify-end gap-2">
+          {/* Pehli baar wala password badalna zaroori hai, isliye tab Cancel nahi */}
+          {!mustChange && (
+            <button type="button" onClick={() => navigate(-1)} disabled={isSubmitting} className="btn btn-secondary">
+              Cancel
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="btn btn-primary"
+          >
+            {isSubmitting ? 'Updating...' : 'Update password'}
+          </button>
+        </div>
       </form>
     </div>
   )

@@ -23,6 +23,7 @@ export default function FormTextarea({ label, error, registration, maxLength, ro
         rows={rows}
         maxLength={maxLength}
         className={`input ${error ? 'input-error' : ''}`}
+        aria-invalid={error ? true : undefined}
         {...registration}
         onChange={handleChange}
         ref={(el) => {

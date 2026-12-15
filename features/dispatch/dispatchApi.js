@@ -62,7 +62,8 @@ export const dispatchApi = baseApi.injectEndpoints({
       invalidatesTags: AFTER_ACTION,
     }),
     generateOtp: build.mutation({
-      query: (id) => ({ url: `/dispatches/${id}/otp`, method: 'post' }),
+      // phone: OTP kisi aur number par bhejna ho (khaali = dispatch ke numbers)
+      query: ({ id, phone }) => ({ url: `/dispatches/${id}/otp`, method: 'post', data: phone ? { phone } : {} }),
       invalidatesTags: AFTER_ACTION,
     }),
     verifyOtp: build.mutation({
@@ -77,9 +78,19 @@ export const dispatchApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/dispatches/${id}/collect`, method: 'post' }),
       invalidatesTags: AFTER_ACTION,
     }),
+    // Vendor ko delivery: OTP nahi, haath mein diya / phone par confirm karke tick
+    markDeliveredDispatch: build.mutation({
+      query: (id) => ({ url: `/dispatches/${id}/delivered`, method: 'post' }),
+      invalidatesTags: AFTER_ACTION,
+    }),
     receivedDispatch: build.mutation({
       query: (id) => ({ url: `/dispatches/${id}/received`, method: 'post' }),
       invalidatesTags: AFTER_ACTION,
+    }),
+    // Udhaar gayi accessories wapas ginna: lines [{item_id, received, missing}]
+    countAccessories: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/movements/${id}/accessories`, method: 'post', data: body }),
+      invalidatesTags: [...AFTER_ACTION, 'Demo', 'Standby', 'Emergency', { type: 'Demo', id: 'LIST' }, { type: 'Standby', id: 'LIST' }, { type: 'Emergency', id: 'LIST' }],
     }),
     transferMovement: build.mutation({
       query: ({ id, ...body }) => ({ url: `/movements/${id}/transfer`, method: 'post', data: body }),
@@ -117,7 +128,9 @@ export const {
   useOverrideDispatchMutation,
   useCollectDispatchMutation,
   useReceivedDispatchMutation,
+  useMarkDeliveredDispatchMutation,
   useTransferMovementMutation,
+  useCountAccessoriesMutation,
   useLazyScanLookupQuery,
   useScanActionMutation,
   useReverseUnitMutation,

@@ -8,7 +8,8 @@ import { applyServerErrors } from '../../lib/formErrors'
 import FormCheckboxGroup from '../ui/FormCheckboxGroup'
 import FormField from '../ui/FormField'
 import FormCheckbox from '../ui/FormCheckbox'
-import { optionalEmail, optionalString, phoneField, requiredString } from '../../lib/validators'
+import { mobileField, optionalEmail, optionalString, requiredString } from '../../lib/validators'
+import { phoneDigits } from '../../lib/inputFilters'
 import Modal from '../ui/Modal'
 
 
@@ -21,7 +22,7 @@ const schema = z.object({
     .max(50, 'Registration number must be at most 50 characters')
     .regex(/^[A-Za-z0-9\-/.]*$/, 'Only letters, numbers and - / . are allowed')
     .transform((v) => (v === '' ? null : v)),
-  phone: phoneField(30),
+  phone: mobileField(),
   email: optionalEmail(150),
   hospital_ids: z.array(z.number()),
   is_active: z.boolean(),
@@ -68,7 +69,7 @@ function DoctorForm({ doctor, hospitalOptions, onClose }) {
       name: doctor?.name ?? '',
       speciality: doctor?.speciality ?? '',
       registration_no: doctor?.registration_no ?? '',
-      phone: doctor?.phone ?? '',
+      phone: phoneDigits(doctor?.phone),
       email: doctor?.email ?? '',
       hospital_ids: getHospitalIds(doctor),
       is_active: doctor?.is_active ?? true,
@@ -121,7 +122,6 @@ function DoctorForm({ doctor, hospitalOptions, onClose }) {
             registration={register('phone')}
             error={errors.phone}
             filter="phone"
-            maxLength={30}
           />
         </div>
 

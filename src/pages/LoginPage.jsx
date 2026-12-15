@@ -1,8 +1,9 @@
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useDispatch, useSelector } from "react-redux";
-import { Loader2, Microscope } from "lucide-react";
+import { Clock, Loader2, Microscope } from "lucide-react";
 import { login } from "../../features/auth/authSlice";
 import FormField from "../componenets/ui/FormField";
 import { Link } from "react-router-dom";
@@ -11,6 +12,40 @@ const schema = z.object({
   email: z.string().min(1, "Email is required").email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),
 });
+
+// Bahut baar galat password: server batata hai kitne second rukna hai (retry_after).
+// Tab tak button band aur countdown chalta hai. Refresh par bhi yaad rahe, isliye sessionStorage.
+const LOCK_KEY = "loginLockedUntil";
+const readLock = () => Number(sessionStorage.getItem(LOCK_KEY)) || 0;
+const formatLeft = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function useLockCountdown() {
+  const [lockedUntil, setLockedUntil] = useState(readLock);
+  const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.ceil((readLock() - Date.now()) / 1000)));
+
+  useEffect(() => {
+    if (!lockedUntil) return undefined;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left === 0) {
+        sessionStorage.removeItem(LOCK_KEY);
+        setLockedUntil(0);
+      }
+    };
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+
+  const lock = (seconds) => {
+    const until = Date.now() + seconds * 1000;
+    sessionStorage.setItem(LOCK_KEY, String(until));
+    setLockedUntil(until);
+    setSecondsLeft(seconds);
+  };
+
+  return { secondsLeft, locked: secondsLeft > 0, lock };
+}
 
 export default function LoginPage() {
   const dispatch = useDispatch();
@@ -22,11 +57,19 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm({ resolver: zodResolver(schema) });
 
-  const onSubmit = (values) => {
-    dispatch(login(values));
+  const { secondsLeft, locked, lock } = useLockCountdown();
+
+  const onSubmit = async (values) => {
+    if (locked) return;
+    try {
+      await dispatch(login(values)).unwrap();
+    } catch (payload) {
+      if (payload?.retry_after) lock(payload.retry_after);
+    }
   };
 
-  const serverError = error?.errors?.email?.[0] || error?.message;
+  // Rok wala error countdown se dikhate hain, server ka text nahi
+  const serverError = error?.retry_after ? null : error?.errors?.email?.[0] || error?.message;
   const loading = status === "loading";
 
   return (
@@ -41,10 +84,20 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
-          {serverError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {serverError}
+          {locked ? (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              <Clock size={16} className="mt-0.5 shrink-0" />
+              <span>
+                Too many wrong attempts. You can try again in{" "}
+                <span className="font-semibold tabular-nums">{formatLeft(secondsLeft)}</span>.
+              </span>
             </div>
+          ) : (
+            serverError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {serverError}
+              </div>
+            )
           )}
 
           <FormField
@@ -69,11 +122,11 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || locked}
             className="btn btn-primary w-full"
           >
             {loading && <Loader2 size={16} className="animate-spin" />}
-            {loading ? "Signing in..." : "Sign in"}
+            {locked ? `Try again in ${formatLeft(secondsLeft)}` : loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
       </div>

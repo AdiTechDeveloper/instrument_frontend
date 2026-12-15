@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import StockAccessoryPicker from '../componenets/inventory/StockAccessoryPicker'
+import { checkStockAccessories, stockAccessoriesBody } from '../lib/accessories'
 
 import usePermission from '../hooks/usePermission'
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
@@ -51,10 +54,13 @@ function DemoForm({ defaults }) {
   const [durationChoice, setDurationChoice] = useState(startPreset ? String(defaults.duration_days) : 'custom')
   const [customDays, setCustomDays] = useState(startPreset ? '' : String(defaults.duration_days))
   const [remindBefore, setRemindBefore] = useState(String(defaults.reminder_days_before))
+  const [remindAfter, setRemindAfter] = useState(String(defaults.overdue_after_days ?? 1))
   const [repeatDays, setRepeatDays] = useState(String(defaults.overdue_repeat_days))
   const [notes, setNotes] = useState('')
   const [units, setUnits] = useState([]) // { unit, unit_price }
+  const [accessories, setAccessories] = useState([]) // { key, product_id, qty }
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
   const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
@@ -78,12 +84,15 @@ function DemoForm({ defaults }) {
     const before = Number(remindBefore)
     if (remindBefore === '' || !Number.isInteger(before) || before > 30) e.reminder_days_before = '0 to 30 days'
     else if (Number.isInteger(days) && before >= days) e.reminder_days_before = 'Must be less than the demo duration'
+    const after = Number(remindAfter)
+    if (!Number.isInteger(after) || after < 1 || after > 30) e.overdue_after_days = '1 to 30 days'
     const repeat = Number(repeatDays)
     if (!Number.isInteger(repeat) || repeat < 1 || repeat > 30) e.overdue_repeat_days = '1 to 30 days'
     if (units.length === 0) e.units = 'Add at least one unit'
     units.forEach((l, i) => {
       if (!isMoney(l.unit_price)) e[`units.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
     })
+    Object.assign(e, checkStockAccessories(accessories))
     return e
   }
 
@@ -100,9 +109,11 @@ function DemoForm({ defaults }) {
         start_date: startDate,
         duration_days: days,
         reminder_days_before: Number(remindBefore),
+        overdue_after_days: Number(remindAfter),
         overdue_repeat_days: Number(repeatDays),
         notes: notes.trim() || null,
         units: units.map((l) => ({ unit_id: l.unit.id, unit_price: l.unit_price })),
+        accessories: stockAccessoriesBody(accessories),
       }).unwrap()
       toast.success(`Demo saved. Proforma ${res.data.proforma?.number ?? ''} created.`)
       navigate(`/demos/${res.data.id}`)
@@ -116,7 +127,7 @@ function DemoForm({ defaults }) {
     }
   }
 
-  const shown = /^(hospital_id|doctor_id|start_date|duration_days|reminder_days_before|overdue_repeat_days|notes|units)/
+  const shown = /^(hospital_id|doctor_id|start_date|duration_days|reminder_days_before|overdue_after_days|overdue_repeat_days|notes|units|accessories)/
   const general = Object.entries(errors).filter(([k]) => !shown.test(k))
 
   return (
@@ -181,16 +192,21 @@ function DemoForm({ defaults }) {
             <Err msg={errors.reminder_days_before} />
           </div>
           <div>
-            <label className="label mb-1.5 block">If overdue, remind every (days)</label>
+            <label className="label mb-1.5 block">Remind after end (days)</label>
+            <input inputMode="numeric" value={remindAfter} onChange={(e) => setRemindAfter(digits(e.target.value, 2))} className={`input ${errors.overdue_after_days ? 'input-error' : ''}`} />
+            <Err msg={errors.overdue_after_days} />
+          </div>
+          <div>
+            <label className="label mb-1.5 block">If still not back, repeat every (days)</label>
             <input inputMode="numeric" value={repeatDays} onChange={(e) => setRepeatDays(digits(e.target.value, 2))} className={`input ${errors.overdue_repeat_days ? 'input-error' : ''}`} />
             <Err msg={errors.overdue_repeat_days} />
           </div>
-          <div className="sm:col-span-2">
+          <div>
             <label className="label mb-1.5 block">Notes (optional)</label>
             <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="input" />
           </div>
           <p className="text-xs text-slate-500 sm:col-span-4">
-            Reminders go to the hospital and to our team: once before the end, then every few days after the end until every unit is back.
+            Reminders go to the hospital and to our team: once before the end (default 2 days), then after the end (default 1 day) and again every few days until every unit is back. Change the numbers for this demo if needed; the defaults are in Settings.
             Defaults come from Settings.
           </p>
         </div>
@@ -234,6 +250,9 @@ function DemoForm({ defaults }) {
             onAdd={(unit) => (setUnits((list) => [...list, { unit, unit_price: '' }]), setErrors({}))}
             disabled={units.length >= 50}
           />
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <StockAccessoryPicker value={accessories} onChange={(v) => (setAccessories(v), setErrors({}))} errors={errors} />
+          </div>
         </div>
 
         <div className="card flex flex-wrap items-center justify-between gap-4 p-5">

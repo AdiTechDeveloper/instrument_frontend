@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 
 import { useGetDashboardQuery } from '../../features/reports/reportsApi'
+import { useGetMyJobsQuery } from '../../features/dispatch/dispatchApi'
+import usePermission from '../hooks/usePermission'
 import { money } from '../lib/download'
 
 // Ek number wala tile. to ho to click karke list par.
@@ -40,6 +42,16 @@ export default function DashboardPage() {
   const user = useSelector((state) => state.auth.user)
   const { data, isLoading, isError, refetch } = useGetDashboardQuery(undefined, { refetchOnMountOrArgChange: 60 })
   const d = data?.data
+  const { can } = usePermission()
+
+  // Staff (jinhe dispatch list nahi dikhti) ko apne kaam ki gintee: deliveries, pickups, aaj kya hua
+  const staffView = Boolean(d) && !d.dispatches
+  const { data: jobsData } = useGetMyJobsQuery(undefined, { skip: !staffView })
+  const jobs = jobsData?.data ?? []
+  const openJobs = jobs.filter((j) => j.status === 'pending' || j.status === 'in_transit')
+  const myDeliveries = openJobs.filter((j) => j.direction === 'deliver').length
+  const myPickups = openJobs.filter((j) => j.direction === 'pickup').length
+  const doneToday = jobs.filter((j) => j.status === 'delivered').length
 
   return (
     <div className="space-y-6">
@@ -60,6 +72,20 @@ export default function DashboardPage() {
         <>
           <Section title="My work">
             <Tile label="My open jobs" value={d.my_jobs} to="/my-jobs" tone="blue" hint="Deliveries / pickups assigned to me" />
+            {staffView && (
+              <>
+                <Tile label="Deliveries to do" value={myDeliveries} to="/my-jobs" tone="blue" />
+                <Tile label="Pickups to do" value={myPickups} to="/my-jobs" tone="amber" />
+                <Tile label="Done today" value={doneToday} to="/my-jobs" tone="green" />
+              </>
+            )}
+            {can('units.scan') && (
+              <Link to="/scan" className="card block p-4 transition hover:border-slate-300 hover:shadow-sm">
+                <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Scan</div>
+                <div className="mt-1 text-base font-semibold text-sky-700">Scan a machine</div>
+                <div className="mt-0.5 text-xs text-slate-500">Check, receive or look up a unit by its label</div>
+              </Link>
+            )}
             {d.dispatches && (
               <>
                 <Tile label="Out for delivery" value={d.dispatches.out_for_delivery} to="/dispatches" tone="blue" />

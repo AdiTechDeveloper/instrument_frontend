@@ -151,7 +151,7 @@ export default function UnitDetailPage() {
             {u.purchase ? (
               <div className="space-y-1 text-sm">
                 <Link to={`/purchases/${u.purchase.id}`} className="link-action">
-                  {u.purchase.supplier_name} · {u.purchase.invoice_no}
+                  {u.purchase.manufacturer?.name ?? u.purchase.supplier_name} · {u.purchase.invoice_no}
                 </Link>
                 <div className="text-slate-500">{formatDate(u.purchase.invoice_date)}</div>
                 {can('prices.view') && <div>Cost: {money(u.purchase.unit_cost)}</div>}

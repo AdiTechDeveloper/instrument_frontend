@@ -45,7 +45,7 @@ export default function DispatchesPage() {
             value={filters.search}
             onChange={(e) => setFilter('search', e.target.value)}
             maxLength={100}
-            placeholder="Search hospital, serial or tracking ref"
+            placeholder="Search hospital, product, serial or tracking ref"
             className="input max-w-xs"
           />
           <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="input w-auto">

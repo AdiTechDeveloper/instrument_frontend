@@ -59,6 +59,11 @@ export const serviceApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/standby-cases/${id}/replace`, method: 'post', data: body }),
       invalidatesTags: SB,
     }),
+    // Machine A repair nahi ho sakti: customer hamari standby unit(s) rakh leta hai -> sale + tax invoice
+    keepStandbyUnits: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/standby-cases/${id}/keep`, method: 'post', data: body }),
+      invalidatesTags: [...SB, { type: 'Sale', id: 'LIST' }],
+    }),
     closeStandbyCase: build.mutation({
       query: ({ id, ...body }) => ({ url: `/standby-cases/${id}/close`, method: 'post', data: body }),
       invalidatesTags: SB,
@@ -105,6 +110,7 @@ export const {
   useOpenStandbyCaseMutation,
   useGiveStandbyUnitMutation,
   useReplaceStandbyUnitMutation,
+  useKeepStandbyUnitsMutation,
   useCloseStandbyCaseMutation,
   useGetEmergenciesQuery,
   useGetEmergencyQuery,

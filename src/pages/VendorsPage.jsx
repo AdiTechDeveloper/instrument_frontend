@@ -64,7 +64,7 @@ export default function VendorsPage() {
 
   const arrow = (field) => (sort === field ? (direction === 'asc' ? ' ↑' : ' ↓') : '')
   const showActions = can('vendors.update') || can('vendors.delete')
-  const colCount = (canSeeIdentity ? 6 : 2) + (showActions ? 1 : 0)
+  const colCount = (canSeeIdentity ? 7 : 2) + (showActions ? 1 : 0)
 
   return (
     <div>
@@ -110,6 +110,7 @@ export default function VendorsPage() {
                     </th>
                     <th className="px-4 py-3">Contact person</th>
                     <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">City</th>
                     <th className="px-4 py-3">GSTIN</th>
                   </>
                 )}
@@ -154,6 +155,7 @@ export default function VendorsPage() {
                       <td className="px-4 py-3">{v.name}</td>
                       <td className="px-4 py-3">{v.contact_person || '-'}</td>
                       <td className="px-4 py-3">{v.phone || '-'}</td>
+                      <td className="px-4 py-3">{v.city || '-'}</td>
                       <td className="px-4 py-3 font-mono text-xs">{v.gstin || '-'}</td>
                     </>
                   )}

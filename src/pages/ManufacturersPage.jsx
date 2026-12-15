@@ -106,7 +106,6 @@ export default function ManufacturersPage() {
                                 <th className="cursor-pointer px-4 py-3" onClick={() => toggleSort('country')}>
                                     Country{arrow('country')}
                                 </th>
-                                <th className="px-4 py-3">Currency</th>
                                 <th className="px-4 py-3">Contact person</th>
                                 <th className="px-4 py-3">Phone</th>
                                 <th className="px-4 py-3">Status</th>
@@ -117,7 +116,7 @@ export default function ManufacturersPage() {
                         <tbody>
                             {isLoading && (
                                 <tr>
-                                    <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
+                                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
                                         Loading...
                                     </td>
                                 </tr>
@@ -125,7 +124,7 @@ export default function ManufacturersPage() {
 
                             {isError && (
                                 <tr>
-                                    <td colSpan={8} className="px-4 py-8 text-center">
+                                    <td colSpan={7} className="px-4 py-8 text-center">
                                         <p className="text-red-600">Could not load manufacturers.</p>
                                         <button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">
                                             Retry
@@ -136,7 +135,7 @@ export default function ManufacturersPage() {
 
                             {!isLoading && !isError && rows.length === 0 && (
                                 <tr>
-                                    <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
+                                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
                                         {debouncedSearch ? 'No manufacturers match your search.' : 'No manufacturers yet.'}
                                     </td>
                                 </tr>
@@ -147,7 +146,6 @@ export default function ManufacturersPage() {
                                     <td className="px-4 py-3 font-medium">{m.name}</td>
                                     <td className="px-4 py-3 font-mono text-xs">{m.short_code}</td>
                                     <td className="px-4 py-3">{m.country}</td>
-                                    <td className="px-4 py-3">{m.default_currency}</td>
                                     <td className="px-4 py-3">{m.contact_person || '-'}</td>
                                     <td className="px-4 py-3">{m.phone || '-'}</td>
                                     <td className="px-4 py-3">

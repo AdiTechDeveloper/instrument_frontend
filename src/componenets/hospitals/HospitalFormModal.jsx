@@ -9,7 +9,8 @@ import FormField from '../ui/FormField'
 import FormSelect from '../ui/FormSelect'
 import FormCheckbox from '../ui/FormCheckbox'
 import { applyServerErrors } from '../../lib/formErrors'
-import { optionalEmail, optionalString, phoneField, requiredString } from '../../lib/validators'
+import { mobileField, optionalEmail, optionalString, requiredString, tenDigitPhoneField } from '../../lib/validators'
+import { phoneDigits } from '../../lib/inputFilters'
 
 // 15 character: 2 digit state + 5 letters + 4 digits + letter + 1-9/A-Z + Z + letter/digit
 const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -31,10 +32,10 @@ const schema = z
       .refine((v) => v === '' || /^\d{6}$/.test(v), 'Pincode must be exactly 6 digits')
       .transform((v) => (v === '' ? null : v)),
     contact_person: optionalString('Contact person', 150),
-    phone: phoneField(30),
+    phone: tenDigitPhoneField(),
     email: optionalEmail(150),
     ot_contact_name: optionalString('OT contact name', 120),
-    ot_contact_phone: phoneField(30),
+    ot_contact_phone: mobileField(),
     is_active: z.boolean(),
   })
   // GSTIN ke pehle 2 digit state code se match hone chahiye
@@ -94,10 +95,10 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
       gstin: hospital?.gstin ?? '',
       pincode: hospital?.pincode ?? '',
       contact_person: hospital?.contact_person ?? '',
-      phone: hospital?.phone ?? '',
+      phone: phoneDigits(hospital?.phone),
       email: hospital?.email ?? '',
       ot_contact_name: hospital?.ot_contact_name ?? '',
-      ot_contact_phone: hospital?.ot_contact_phone ?? '',
+      ot_contact_phone: phoneDigits(hospital?.ot_contact_phone),
       is_active: hospital?.is_active ?? true,
     },
   })
@@ -168,7 +169,6 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
             registration={register('phone')}
             error={errors.phone}
             filter="phone"
-            maxLength={30}
           />
           <FormField
             label="Email (optional)"
@@ -197,7 +197,6 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
               registration={register('ot_contact_phone')}
               error={errors.ot_contact_phone}
               filter="phone"
-              maxLength={30}
             />
           </div>
         </div>

@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { FileDown, LifeBuoy, Printer, Receipt, Wrench } from 'lucide-react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { FileDown, LifeBuoy, Printer, Receipt, Truck, Wrench, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-import { useGetRepairQuery } from '../../features/inventory/inventoryApi'
+import { useCancelRepairMutation, useGetRepairQuery } from '../../features/inventory/inventoryApi'
+import ReasonModal from '../componenets/ui/ReasonModal'
+import { accessoryText } from '../lib/accessories'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
 import { formatDate, formatDateTime, openFile } from '../lib/download'
@@ -18,6 +20,9 @@ export default function RepairDetailPage() {
   const { data, isLoading, isError, refetch } = useGetRepairQuery(id)
   const [printing, setPrinting] = useState(false)
   const [invoicing, setInvoicing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelRepair] = useCancelRepairMutation()
+  const [params] = useSearchParams()
   const { can } = usePermission()
   const r = data?.data
 
@@ -31,10 +36,11 @@ export default function RepairDetailPage() {
     )
   }
 
-  const printLabel = async () => {
+  const machines = r.machines ?? []
+  const printLabel = async (unitId) => {
     setPrinting(true)
     try {
-      await openFile(`/units/${r.unit.id}/label`)
+      await openFile(`/units/${unitId}/label`)
     } catch {
       // toast interceptor se
     } finally {
@@ -57,26 +63,30 @@ export default function RepairDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {r.can?.standby && r.standby_needed && (
-            <Link to={`/standby/new?repair=${r.id}`} className="btn btn-primary"><LifeBuoy size={16} /> Open standby case</Link>
-          )}
-          {r.can?.vendor && (
-            <Link to={`/vendor-repairs/new?unit=${r.unit.id}`} className="btn btn-secondary"><Wrench size={16} /> Send to vendor</Link>
+          {r.can?.standby && (
+            <Link to={`/standby/new?repair=${r.id}`} className={`btn ${r.standby_needed ? 'btn-primary' : 'btn-secondary'}`}>
+              <LifeBuoy size={16} /> Open standby case
+            </Link>
           )}
           {r.can?.invoice && (
             <button onClick={() => setInvoicing(true)} className="btn btn-secondary"><Receipt size={16} /> Repair invoice</button>
           )}
-          {r.unit && (
-            <button onClick={printLabel} disabled={printing} className="btn btn-secondary">
-              <Printer size={16} /> {printing ? 'Preparing...' : 'Print label'}
-            </button>
+          {r.can?.cancel && (
+            <button onClick={() => setCancelling(true)} className="btn btn-secondary"><X size={16} /> Cancel repair</button>
           )}
         </div>
       </div>
 
+      {r.awaiting_pickup && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+          <Truck size={16} />
+          Waiting for our pickup: the machines are still at the hospital. Schedule the pickup below; staff collect by scanning the
+          label, and the office marks them received (then they go under repair).
+        </div>
+      )}
       {r.registered_here && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          This machine was registered at this repair-in (bought outside). Stick the printed label on it.
+          A machine was registered at this repair-in (bought outside). Print its label and stick it on the machine.
         </div>
       )}
 
@@ -87,42 +97,56 @@ export default function RepairDetailPage() {
           {r.doctor && <div className="text-slate-600">Dr. {r.doctor.name}</div>}
         </div>
 
-        {r.unit && (
-          <div className="card space-y-3 p-5 text-sm">
-            <h2 className="font-semibold">Machine</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link to={`/units/${r.unit.id}`} className="link-action font-mono">{r.unit.serial_no}</Link>
-              <UnitStatusBadge status={r.unit.status} />
-            </div>
-            <div>
-              {r.unit.product} · {r.unit.model_number} · {r.unit.manufacturer}
-            </div>
-            <div className="text-slate-600">Mfr serial: <span className="font-mono">{r.unit.mfr_serial_no}</span></div>
-            <div className="text-slate-600">{r.unit.bought_from_us ? 'Sold by us' : 'Bought outside'}</div>
-            <WarrantyInfo warranty={r.warranty} />
-          </div>
-        )}
+        <div className="card space-y-3 p-5 text-sm">
+          <h2 className="font-semibold">Job</h2>
+          <div>{machines.length} machine{machines.length === 1 ? '' : 's'}</div>
+          {r.notes && <p className="whitespace-pre-line text-slate-600">{r.notes}</p>}
+          <p className="text-xs text-slate-400">Created {formatDateTime(r.created_at)}</p>
+        </div>
       </div>
 
-      <div className="card space-y-4 p-5 text-sm">
-        <div>
-          <h2 className="mb-1 font-semibold">Complaint</h2>
-          <p className="whitespace-pre-line">{r.problem}</p>
+      {machines.map((mc) => (
+        <div key={mc.item_id} className="card space-y-3 p-5 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/units/${mc.id}`} className="link-action font-mono">{mc.serial_no}</Link>
+                <UnitStatusBadge status={mc.status} />
+                {mc.done && <span className="badge badge-gray">{mc.outcome === 'delivered' ? 'Back with the customer' : mc.outcome === 'taken_over' ? 'Taken over (standby kept)' : mc.outcome ?? 'Done'}</span>}
+              </div>
+              <div>{mc.product} · {mc.model_number} · {mc.manufacturer}</div>
+              <div className="text-slate-600">
+                Mfr serial: <span className="font-mono">{mc.mfr_serial_no}</span> · {mc.bought_from_us ? 'Sold by us' : 'Bought outside'}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {!mc.done && mc.status.value === 'under_repair' && can('repairs.create') && (
+                <Link to={`/vendor-repairs/new?unit=${mc.id}`} className="btn btn-secondary btn-sm"><Wrench size={14} /> Send to vendor</Link>
+              )}
+              <button onClick={() => printLabel(mc.id)} disabled={printing} className="btn btn-secondary btn-sm">
+                <Printer size={14} /> {printing ? 'Preparing...' : 'Print label'}
+              </button>
+            </div>
+          </div>
+          <WarrantyInfo warranty={mc.warranty} />
+          <div>
+            <span className="font-medium">Complaint: </span>
+            <span className="whitespace-pre-line">{mc.problem}</span>
+          </div>
+          {mc.condition_notes && (
+            <div>
+              <span className="font-medium">Condition at receipt: </span>
+              <span className="whitespace-pre-line">{mc.condition_notes}</span>
+            </div>
+          )}
+          {mc.accessories?.length > 0 && (
+            <div>
+              <span className="font-medium">Came with: </span>
+              {accessoryText(mc.accessories)}
+            </div>
+          )}
         </div>
-        {r.condition_notes && (
-          <div>
-            <h2 className="mb-1 font-semibold">Condition at receipt</h2>
-            <p className="whitespace-pre-line">{r.condition_notes}</p>
-          </div>
-        )}
-        {r.notes && (
-          <div>
-            <h2 className="mb-1 font-semibold">Notes</h2>
-            <p className="whitespace-pre-line">{r.notes}</p>
-          </div>
-        )}
-        <p className="text-xs text-slate-400">Created {formatDateTime(r.created_at)}</p>
-      </div>
+      ))}
 
       {(r.standby_case || r.vendor_repairs?.length > 0 || r.invoices?.length > 0) && (
         <div className="card space-y-3 p-5 text-sm">
@@ -138,6 +162,7 @@ export default function RepairDetailPage() {
                 {r.vendor_repairs.map((v) => (
                   <li key={v.id}>
                     <Link to={`/vendor-repairs/${v.id}`} className="link-action">#{v.id} {v.vendor}</Link>
+                    {machines.length > 1 && <span className="ml-2 font-mono text-xs text-slate-500">{machines.find((mc) => mc.id === v.unit_id)?.serial_no}</span>}
                     <span className="ml-2 text-slate-500">{v.status}</span>
                     {v.outcome && <span className={`badge ml-2 ${VENDOR_OUTCOME[v.outcome]?.className ?? 'badge-gray'}`}>{VENDOR_OUTCOME[v.outcome]?.label ?? v.outcome}</span>}
                     {v.return_notes && <span className="ml-2 text-slate-600">{v.return_notes}</span>}
@@ -171,7 +196,21 @@ export default function RepairDetailPage() {
       )}
 
       {/* Repair ke baad customer ko wapas bhejna (delivery + OTP) */}
-      {can('dispatches.view') && <MovementDispatches movementId={r.id} />}
+      {can('dispatches.view') && <MovementDispatches movementId={r.id} autoPickup={params.get('pickup') === '1'} />}
+
+      {cancelling && (
+        <ReasonModal
+          title="Cancel this repair"
+          intro="Only before anything is collected. The machines simply stay with the customer."
+          confirmText="Cancel repair"
+          danger
+          onSubmit={async (reason) => {
+            await cancelRepair({ id: r.id, reason }).unwrap()
+            toast.success('Repair cancelled.')
+          }}
+          onClose={() => setCancelling(false)}
+        />
+      )}
 
       {invoicing && <RepairInvoiceModal repair={r} onClose={() => setInvoicing(false)} />}
 

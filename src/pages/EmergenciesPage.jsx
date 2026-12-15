@@ -44,7 +44,7 @@ export default function EmergenciesPage() {
 
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
-          <input value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} maxLength={100} placeholder="Hospital, reason or serial" className="input max-w-xs" />
+          <input value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} maxLength={100} placeholder="Hospital, reason, product or serial" className="input max-w-xs" />
           <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useFocusFirstError from '../../hooks/useFocusFirstError'
 import Modal from './Modal'
 
 /**
@@ -8,6 +9,7 @@ import Modal from './Modal'
 export default function ReasonModal({ title, intro, label = 'Reason', confirmText, cancelText = 'Back', danger = false, minLength = 5, onSubmit, onClose }) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  useFocusFirstError(error)
   const [busy, setBusy] = useState(false)
 
   const submit = async (e) => {

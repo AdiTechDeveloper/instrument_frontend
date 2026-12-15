@@ -5,3 +5,7 @@ export const DELIVERY_BADGE = {
   delivered: { label: 'Delivered', className: 'badge-green' },
   cancelled: { label: 'Cancelled', className: 'badge-gray' },
 }
+
+// AMC bhi warranty jaisa: dropdown se months chuno (ya Custom). '' = No AMC.
+export const AMC_CHOICES = [3, 6, 9, 12, 24]
+export const amcMonthsOf = (l) => (l.amc_choice === 'custom' ? Number(l.amc_months || 0) : Number(l.amc_choice || 0))

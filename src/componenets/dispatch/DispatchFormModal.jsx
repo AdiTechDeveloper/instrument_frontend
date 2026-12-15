@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import useFocusFirstError from '../../hooks/useFocusFirstError'
 import toast from 'react-hot-toast'
 
 import Modal from '../ui/Modal'
+import { phoneDigits } from '../../lib/inputFilters'
 import { useGetDeliveryChannelsQuery } from '../../../features/settings/settingsApi'
 import {
   useCreateDispatchMutation,
@@ -37,7 +39,8 @@ export default function DispatchFormModal(props) {
 }
 
 // pickupUnits: movement ki woh units jo abhi uthayi ja sakti hain. 1 se zyada hon to chun sakte ho (partial return).
-function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated, defaults, pickupUnits = [] }) {
+// noOtp: repair vendor (deliver ya pickup) mein OTP nahi lagta, isliye OTP numbers ke box nahi dikhte
+function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated, defaults, pickupUnits = [], noOtp = false }) {
   const { data: channels } = useGetDeliveryChannelsQuery()
   const { data: users } = useGetActiveUserOptionsQuery()
   const [createDispatch, { isLoading }] = useCreateDispatchMutation()
@@ -46,11 +49,13 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
   const [assignee, setAssignee] = useState('')
   const [trackingRef, setTrackingRef] = useState('')
   // Hospital OT contact + doctor ke number pehle se bhare (badal sakte ho)
-  const [phone1, setPhone1] = useState(defaults.data?.otp_phone_1 ?? '')
-  const [phone2, setPhone2] = useState(defaults.data?.otp_phone_2 ?? '')
+  const [phone1, setPhone1] = useState(phoneDigits(defaults.data?.otp_phone_1))
+  const [phone2, setPhone2] = useState(phoneDigits(defaults.data?.otp_phone_2))
   const [proofs, setProofs] = useState([])
   const [errors, setErrors] = useState({})
-  const choosable = direction === 'pickup' && pickupUnits.length > 1
+  useFocusFirstError(errors)
+  // Pickup (partial return) ya repair job ki delivery (kuch machines wapas): 2+ units hon to chun sakte ho
+  const choosable = pickupUnits.length > 1
   const [chosen, setChosen] = useState(() => pickupUnits.map((u) => u.id))
 
   const inHouse = channel === 'in_house'
@@ -70,8 +75,13 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
     if (inHouse && !assignee) e.assigned_user_id = 'Assign a staff member.'
     if (!inHouse && !trackingRef.trim()) e.tracking_ref = 'Enter the booking / tracking reference.'
     if (!inHouse && proofs.length === 0) e.proofs = 'Upload at least one proof photo (booking screenshot or receipt).'
+    if (!noOtp) {
+      const bad = 'Enter a 10-digit mobile number (starting with 6, 7, 8 or 9)'
+      if (phone1 && !/^[6-9]\d{9}$/.test(phone1)) e.otp_phone_1 = bad
+      if (phone2 && !/^[6-9]\d{9}$/.test(phone2)) e.otp_phone_2 = bad
+    }
     if (phone1.trim() && phone1.trim() === phone2.trim()) e.otp_phone_2 = 'The two OTP numbers must be different.'
-    if (choosable && chosen.length === 0) e.unit_ids = 'Choose at least one unit to pick up.'
+    if (choosable && chosen.length === 0) e.unit_ids = direction === 'pickup' ? 'Choose at least one unit to pick up.' : 'Choose at least one machine to send.'
     setErrors(e)
     if (Object.keys(e).length) return
 
@@ -82,8 +92,8 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
     fd.append('channel', channel)
     if (inHouse) fd.append('assigned_user_id', assignee)
     if (trackingRef.trim()) fd.append('tracking_ref', trackingRef.trim())
-    if (phone1.trim()) fd.append('otp_phone_1', phone1.trim())
-    if (phone2.trim()) fd.append('otp_phone_2', phone2.trim())
+    if (!noOtp && phone1.trim()) fd.append('otp_phone_1', phone1.trim())
+    if (!noOtp && phone2.trim()) fd.append('otp_phone_2', phone2.trim())
     proofs.forEach((f) => fd.append('proofs[]', f))
     // Sirf kuch units chuni hon tabhi bhejo; sab chuni = poori pickup
     if (choosable && chosen.length < pickupUnits.length) chosen.forEach((id) => fd.append('unit_ids[]', id))
@@ -120,7 +130,7 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
 
         {choosable && (
           <div>
-            <label className="label mb-1.5 block">Units to pick up</label>
+            <label className="label mb-1.5 block">{direction === 'pickup' ? 'Units to pick up' : 'Machines to send back'}</label>
             <div className="space-y-1 rounded-lg border p-3">
               {pickupUnits.map((u) => (
                 <label key={u.id} className="flex items-center gap-2 text-sm">
@@ -134,7 +144,9 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-xs text-slate-500">The rest stay at the hospital and can be picked up later.</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {direction === 'pickup' ? 'The rest stay at the hospital and can be picked up later.' : 'The rest stay here and can be sent later.'}
+            </p>
             <FieldError error={errors.unit_ids} />
           </div>
         )}
@@ -167,32 +179,43 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label mb-1.5 block">OTP phone 1</label>
-            <input
-              value={phone1}
-              onChange={(e) => setPhone1(e.target.value.replace(/[^\d+\- ]/g, ''))}
-              inputMode="tel"
-              maxLength={20}
-              placeholder="OT contact"
-              className={`input ${errors.otp_phone_1 ? 'input-error' : ''}`}
-            />
-            <FieldError error={errors.otp_phone_1} />
+        {noOtp ? (
+          <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-800">
+            {direction === 'pickup'
+              ? 'No OTP for a repair vendor. Collect by scanning the label, or tick "Mark collected" once it is picked up.'
+              : 'No OTP for a repair vendor. After handing it over (in-house) or confirming on the phone (other channels), tick "Mark delivered".'}
+          </p>
+        ) : (
+          <div className="space-y-1">
+          {direction === 'pickup' && (
+            <p className="text-xs text-slate-500">Pickup is done by scanning the label. These numbers are used only if a label is damaged and an OTP is needed.</p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label mb-1.5 block">OTP phone 1</label>
+              <input
+                value={phone1}
+                onChange={(e) => setPhone1(phoneDigits(e.target.value))}
+                inputMode="numeric"
+                placeholder="OT contact"
+                className={`input ${errors.otp_phone_1 ? 'input-error' : ''}`}
+              />
+              <FieldError error={errors.otp_phone_1} />
+            </div>
+            <div>
+              <label className="label mb-1.5 block">OTP phone 2</label>
+              <input
+                value={phone2}
+                onChange={(e) => setPhone2(phoneDigits(e.target.value))}
+                inputMode="numeric"
+                placeholder="Doctor"
+                className={`input ${errors.otp_phone_2 ? 'input-error' : ''}`}
+              />
+              <FieldError error={errors.otp_phone_2} />
+            </div>
           </div>
-          <div>
-            <label className="label mb-1.5 block">OTP phone 2</label>
-            <input
-              value={phone2}
-              onChange={(e) => setPhone2(e.target.value.replace(/[^\d+\- ]/g, ''))}
-              inputMode="tel"
-              maxLength={20}
-              placeholder="Doctor"
-              className={`input ${errors.otp_phone_2 ? 'input-error' : ''}`}
-            />
-            <FieldError error={errors.otp_phone_2} />
           </div>
-        </div>
+        )}
 
         <div>
           <label className="label mb-1.5 block">

@@ -9,6 +9,7 @@ import ConfirmDialog from '../componenets/ui/ConfirmDialog'
 import UserFormModal from '../componenets/users/UserFormModal'
 import Pagination from '../componenets/ui/Pagination'
 import StatusBadge from '../componenets/ui/StatusBadge'
+import { permissionLabel } from '../lib/permissions'
 
 
 const PER_PAGE = 15
@@ -218,7 +219,7 @@ export default function UsersPage() {
                       {extraCount > 0 && (
                         <span
                           className="badge badge-gray ml-1"
-                          title={u.extra_permissions.join(', ')}
+                          title={u.extra_permissions.map(permissionLabel).join(', ')}
                         >
                           +{extraCount} extra
                         </span>

@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import StockAccessoryPicker from '../componenets/inventory/StockAccessoryPicker'
+import { checkStockAccessories, stockAccessoriesBody } from '../lib/accessories'
 
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
 import { useGetDoctorOptionsQuery } from '../../features/inventory/inventoryApi'
@@ -21,7 +24,9 @@ export default function EmergencyCreatePage() {
   const [urgent, setUrgent] = useState(true)
   const [notes, setNotes] = useState('')
   const [units, setUnits] = useState([])
+  const [accessories, setAccessories] = useState([]) // { key, product_id, qty }
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
   const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
@@ -36,6 +41,7 @@ export default function EmergencyCreatePage() {
     if (!expected) e.expected_return_date = 'When should it come back?'
     else if (expected < today()) e.expected_return_date = 'Cannot be in the past'
     if (units.length === 0) e.units = 'Add at least one unit'
+    Object.assign(e, checkStockAccessories(accessories))
     setErrors(e)
     if (Object.keys(e).length) return
 
@@ -48,6 +54,7 @@ export default function EmergencyCreatePage() {
         is_urgent: urgent,
         notes: notes.trim() || null,
         units: units.map((u) => ({ unit_id: u.id })),
+        accessories: stockAccessoriesBody(accessories),
       }).unwrap()
       toast.success('Emergency saved. Now deliver it.')
       navigate(`/emergencies/${res.data.id}`)
@@ -56,7 +63,7 @@ export default function EmergencyCreatePage() {
     }
   }
 
-  const general = Object.entries(errors).filter(([k]) => !/^(hospital_id|doctor_id|reason|expected_return_date|units)/.test(k))
+  const general = Object.entries(errors).filter(([k]) => !/^(hospital_id|doctor_id|reason|expected_return_date|units|accessories)/.test(k))
 
   return (
     <div>
@@ -93,8 +100,9 @@ export default function EmergencyCreatePage() {
             <input type="date" min={today()} value={expected} onChange={(e) => setExpected(e.target.value)} className={`input ${errors.expected_return_date ? 'input-error' : ''}`} />
             <Err msg={errors.expected_return_date} />
           </div>
-          <label className="flex items-center gap-2 pt-7 text-sm">
-            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> Urgent
+          <label className="flex items-start gap-2 pt-7 text-sm" title="Urgent emergencies are listed first and carry a red Urgent badge. Nothing else changes.">
+            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="mt-0.5" />
+            <span>Urgent<span className="block text-xs text-slate-500">Listed first, with a badge</span></span>
           </label>
           <div className="sm:col-span-4">
             <label className="label mb-1.5 block">Notes (optional)</label>
@@ -117,6 +125,9 @@ export default function EmergencyCreatePage() {
           )}
           <InStockUnitPicker selectedIds={units.map((u) => u.id)} onAdd={(u) => setUnits((l) => [...l, u])} disabled={units.length >= 20} />
           {errors.units && <p className="px-5 pb-3 text-xs text-red-600">{errors.units}</p>}
+          <div className="border-t border-slate-100 p-5">
+            <StockAccessoryPicker value={accessories} onChange={(v) => (setAccessories(v), setErrors({}))} errors={errors} />
+          </div>
         </div>
 
         <div className="flex justify-end">

@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Link } from 'react-router-dom'
-import { Camera, KeyRound, MapPin, Phone } from 'lucide-react'
+import { Camera, CheckCircle2, KeyRound, MapPin, Phone, ScanLine } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import Modal from '../ui/Modal'
+import { phoneDigits } from '../../lib/inputFilters'
 import UnitStatusBadge from '../inventory/UnitStatusBadge'
 import { formatDateTime } from '../../lib/download'
 import { DISPATCH_STATUS_CLASS as STATUS_CLASS, dispatchStatusLabel } from '../../lib/dispatch'
@@ -11,6 +13,7 @@ import {
   useCancelDispatchMutation,
   useCollectDispatchMutation,
   useGenerateOtpMutation,
+  useMarkDeliveredDispatchMutation,
   useOverrideDispatchMutation,
   useReceivedDispatchMutation,
   useUploadProofsMutation,
@@ -26,6 +29,7 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
   const [reason, setReason] = useState('')
   const [returnTo, setReturnTo] = useState('')
   const [error, setError] = useState('')
+  useFocusFirstError(error)
 
   return (
     <Modal title={title} onClose={onClose} locked={loading} size="sm">
@@ -66,19 +70,27 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
 }
 
 /**
- * Ek delivery/pickup aur uske saare kaam: OTP generate/resend/verify, proof upload,
- * mark collected, admin override, cancel, received at office. Buttons backend ke "can" se aate hain.
+ * Ek delivery/pickup aur uske saare kaam. Buttons backend ke "can" se aate hain:
+ * - Hospital ko delivery: OTP (dispatch ke numbers par, ya "Other number" mein likha number).
+ * - Vendor ko delivery: OTP nahi; "Mark delivered" (in-house: haath mein diya; baaki: phone par confirm karke).
+ * - Pickup: label scan karke (Scan page). OTP sirf tab jab label phat gaya ho. Courier/porter: office "Mark collected".
  * mobile = My jobs page ke liye bade buttons aur hospital ka address/phone.
  */
 export default function DispatchCard({ dispatch: d, mobile = false, showMovementLink = false }) {
   const [code, setCode] = useState('')
-  const [modal, setModal] = useState(null) // 'override' | 'cancel'
+  const [modal, setModal] = useState(null) // 'override' | 'cancel' | 'delivered'
+  const hasNumbers = Boolean(d.otp_phone_1 || d.otp_phone_2)
+  const [otherOn, setOtherOn] = useState(false)
+  const [otherPhone, setOtherPhone] = useState('')
+  const [phoneError, setPhoneError] = useState('')
+  const useOther = otherOn || !hasNumbers
 
   const [generateOtp, otpState] = useGenerateOtpMutation()
   const [verifyOtp, verifyState] = useVerifyOtpMutation()
   const [overrideDispatch, overrideState] = useOverrideDispatchMutation()
   const [cancelDispatch, cancelState] = useCancelDispatchMutation()
   const [collectDispatch, collectState] = useCollectDispatchMutation()
+  const [markDelivered, markDeliveredState] = useMarkDeliveredDispatchMutation()
   const [receivedDispatch, receivedState] = useReceivedDispatchMutation()
   const [uploadProofs, uploadState] = useUploadProofsMutation()
 
@@ -100,7 +112,21 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
     }
   }
 
-  const onGenerate = () => run(() => generateOtp(d.id).unwrap(), 'OTP sent.')
+  const onGenerate = async () => {
+    let phone
+    if (useOther) {
+      phone = otherPhone.trim()
+      if (!/^[6-9]\d{9}$/.test(phone)) {
+        setPhoneError('Enter a 10-digit mobile number.')
+        document.getElementById(`otp-phone-${d.id}`)?.focus()
+        return
+      }
+    }
+    setPhoneError('')
+    const err = await run(() => generateOtp({ id: d.id, phone }).unwrap(), 'OTP sent.')
+    if (err && useOther) setPhoneError(err)
+  }
+  const isPickup = d.direction === 'pickup'
   const onVerify = async (e) => {
     e.preventDefault()
     if (!/^\d{6}$/.test(code)) return toast.error('Enter the 6-digit OTP.')
@@ -177,15 +203,42 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       {d.otp && active && (
         <div className="text-xs text-slate-500">
           {otpActive
-            ? `OTP sent ${formatDateTime(d.otp.sent_at)} · expires ${new Date(d.otp.expires_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · ${d.otp.attempts_left} attempt(s) left`
+            ? `OTP sent${d.otp.sent_to ? ` to ${d.otp.sent_to}` : ''} ${formatDateTime(d.otp.sent_at)} · expires ${new Date(d.otp.expires_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · ${d.otp.attempts_left} attempt(s) left`
             : 'Last OTP is no longer valid. Generate a new one.'}
         </div>
       )}
 
-      {/* OTP: assigned staff (in-house) ya office */}
+      {/* Vendor ko delivery: OTP nahi, tick karo */}
+      {d.can.mark_delivered && (
+        <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sm">
+          <p className="text-sky-800">
+            {d.channel.value === 'in_house'
+              ? 'No OTP for a repair vendor. Tick after handing the machine over at the vendor.'
+              : 'No OTP for a repair vendor. Call the vendor, confirm they received it, then tick.'}
+          </p>
+          <button onClick={() => setModal('delivered')} className={`${btn} btn-primary`}>
+            <CheckCircle2 size={14} /> Mark delivered
+          </button>
+        </div>
+      )}
+
+      {/* Pickup: label scan karke collect */}
+      {d.can.scan_collect && (
+        <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+          <p className="text-slate-700">
+            Collect by scanning each machine's QR label on the Scan page.{' '}
+            {d.can.otp ? 'Use the OTP only if a label is damaged.' : 'No OTP here: if a label is damaged, use "Mark collected".'}
+          </p>
+          <Link to="/scan" className={`${btn} btn-primary`}>
+            <ScanLine size={14} /> Scan to collect
+          </Link>
+        </div>
+      )}
+
+      {/* OTP: assigned staff (in-house) ya office. Pickup mein optional. */}
       {d.can.act && (
         <div className="space-y-2">
-          {otpActive && (
+          {d.can.otp && otpActive && (
             <form onSubmit={onVerify} className="flex gap-2">
               <input
                 value={code}
@@ -200,32 +253,66 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
               </button>
             </form>
           )}
+
+          {d.can.otp && (
+            <div className="space-y-1">
+              {hasNumbers && (
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  <input type="checkbox" checked={otherOn} onChange={(e) => (setOtherOn(e.target.checked), setPhoneError(''))} />
+                  Send the OTP to another number
+                </label>
+              )}
+              {useOther && (
+                <div>
+                  <input
+                    id={`otp-phone-${d.id}`}
+                    value={otherPhone}
+                    onChange={(e) => (setOtherPhone(phoneDigits(e.target.value)), setPhoneError(''))}
+                    inputMode="numeric"
+                    placeholder="10-digit mobile for the OTP"
+                    className={`input max-w-xs ${phoneError ? 'input-error' : ''}`}
+                  />
+                  {phoneError && <p className="mt-1 text-xs text-red-600">{phoneError}</p>}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-2">
-            <button onClick={onGenerate} disabled={otpState.isLoading} className={`${btn} ${otpActive ? 'btn-secondary' : 'btn-primary'}`}>
-              <KeyRound size={14} /> {otpState.isLoading ? 'Sending...' : otpActive ? 'Resend OTP' : 'Generate OTP'}
-            </button>
-            <label className={`${btn} btn-secondary cursor-pointer ${uploadState.isLoading ? 'opacity-50' : ''}`}>
-              <Camera size={14} /> {uploadState.isLoading ? 'Uploading...' : 'Upload proof'}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                multiple
-                className="hidden"
-                disabled={uploadState.isLoading}
-                onChange={(e) => {
-                  onUpload(e.target.files)
-                  e.target.value = ''
-                }}
-              />
-            </label>
-            {d.direction === 'pickup' && (
+            {d.can.otp && (
+              <button
+                onClick={onGenerate}
+                disabled={otpState.isLoading}
+                className={`${btn} ${otpActive || isPickup ? 'btn-secondary' : 'btn-primary'}`}
+              >
+                <KeyRound size={14} />{' '}
+                {otpState.isLoading ? 'Sending...' : otpActive ? 'Resend OTP' : isPickup ? 'Label damaged? Send OTP' : 'Generate OTP'}
+              </button>
+            )}
+            {d.can.proofs !== false && (
+              <label className={`${btn} btn-secondary cursor-pointer ${uploadState.isLoading ? 'opacity-50' : ''}`}>
+                <Camera size={14} /> {uploadState.isLoading ? 'Uploading...' : 'Upload proof'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  multiple
+                  className="hidden"
+                  disabled={uploadState.isLoading}
+                  onChange={(e) => {
+                    onUpload(e.target.files)
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+            )}
+            {d.can.mark_collected && (
               <button
                 onClick={() => run(() => collectDispatch(d.id).unwrap(), 'Marked collected.')}
                 disabled={collectState.isLoading}
                 className={`${btn} btn-secondary`}
               >
-                {collectState.isLoading ? 'Saving...' : 'Mark collected'}
+                {collectState.isLoading ? 'Saving...' : d.can.otp ? 'Mark collected (courier / porter)' : 'Mark collected'}
               </button>
             )}
           </div>
@@ -251,7 +338,13 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       {d.status === 'delivered' && (
         <div className="text-xs text-slate-500">
           {dispatchStatusLabel(d)} {formatDateTime(d.delivered_at)} by {d.confirmed_by ?? '-'} (
-          {d.confirmation_method === 'otp' ? 'OTP' : d.confirmation_method === 'override' ? `override: ${d.override_reason}` : d.confirmation_method})
+          {d.confirmation_method === 'otp'
+            ? 'OTP'
+            : d.confirmation_method === 'override'
+              ? `override: ${d.override_reason}`
+              : d.confirmation_method === 'manual'
+                ? 'confirmed by staff / phone'
+                : d.confirmation_method})
         </div>
       )}
       {d.status === 'cancelled' && d.cancel_reason && <div className="text-xs text-slate-500">Reason: {d.cancel_reason}</div>}
@@ -279,6 +372,29 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
             return err
           }}
         />
+      )}
+      {modal === 'delivered' && (
+        <Modal title="Mark delivered to vendor" onClose={() => setModal(null)} locked={markDeliveredState.isLoading} size="sm">
+          <p className="text-sm text-slate-600">
+            {d.channel.value === 'in_house'
+              ? 'Confirm that the machine was handed over at the vendor.'
+              : 'Confirm that you called the vendor and they have received the machine.'}
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => setModal(null)} disabled={markDeliveredState.isLoading} className="btn btn-secondary">Back</button>
+            <button
+              type="button"
+              disabled={markDeliveredState.isLoading}
+              onClick={async () => {
+                const err = await run(() => markDelivered(d.id).unwrap(), 'Marked delivered.')
+                if (!err) setModal(null)
+              }}
+              className="btn btn-primary"
+            >
+              {markDeliveredState.isLoading ? 'Saving...' : 'Yes, delivered'}
+            </button>
+          </div>
+        </Modal>
       )}
       {modal === 'cancel' && (
         <ReasonModal

@@ -32,7 +32,14 @@ export const OUTCOME = {
   sold: { label: 'Sold', className: 'badge-green' },
   transferred: { label: 'Transferred', className: 'badge-purple' },
   cancelled: { label: 'Cancelled', className: 'badge-gray' },
+  missing: { label: 'Some missing', className: 'bg-red-50 text-red-700' },
 }
+
+/** Lent accessory line (no unit): "x3 · 2 back · 1 missing" */
+export const accessoryCountText = (i) =>
+  [`x${i.qty}`, i.returned_qty > 0 && `${i.returned_qty} back/sold`, i.missing_qty > 0 && `${i.missing_qty} missing`, i.pending_qty > 0 && `${i.pending_qty} still out`]
+    .filter(Boolean)
+    .join(' · ')
 
 // yyyy-mm-dd + days -> yyyy-mm-dd (timezone se bachne ke liye UTC mein)
 export function addDays(date, days) {

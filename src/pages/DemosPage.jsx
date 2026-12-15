@@ -66,7 +66,7 @@ export default function DemosPage() {
             value={search}
             onChange={(e) => (setSearch(e.target.value), setPage(1))}
             maxLength={100}
-            placeholder="Hospital, doctor, proforma no or serial"
+            placeholder="Hospital, doctor, proforma no, product or serial"
             className="input max-w-xs"
           />
           <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setPage(1))} className="input w-auto max-w-xs">

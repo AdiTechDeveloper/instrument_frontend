@@ -85,7 +85,7 @@ export default function ResetPasswordPage() {
 
       // Password fields ke errors field ke neeche
       ;['password', 'password_confirmation'].forEach((f) => {
-        if (fieldErrors[f]) setError(f, { type: 'server', message: fieldErrors[f][0] })
+        if (fieldErrors[f]) setError(f, { type: 'server', message: fieldErrors[f][0] }, { shouldFocus: true })
       })
 
       // Token/email ke errors (invalid ya expired link) upar ke box mein

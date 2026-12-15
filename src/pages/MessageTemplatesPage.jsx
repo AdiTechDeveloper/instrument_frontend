@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
@@ -12,6 +13,7 @@ function EditModal({ template, onClose }) {
   const [language, setLanguage] = useState(template.language || 'en')
   const [active, setActive] = useState(template.is_active)
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
   const [update, { isLoading }] = useUpdateMessageTemplateMutation()
 
   const submit = async (e) => {

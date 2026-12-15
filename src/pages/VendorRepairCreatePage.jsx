@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import useFocusFirstError from '../hooks/useFocusFirstError'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import AccessoryListInput from '../componenets/inventory/AccessoryListInput'
+import { accessoryListBody } from '../lib/accessories'
 
 import { useGetVendorOptionsQuery } from '../../features/vendors/vendorsApi'
 import { useGetUnitQuery } from '../../features/inventory/inventoryApi'
@@ -31,6 +34,7 @@ function VendorRepairForm({ initial }) {
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState(initial)
   const [errors, setErrors] = useState({})
+  useFocusFirstError(errors)
   const { data: vendors } = useGetVendorOptionsQuery()
   const [create, { isLoading }] = useCreateVendorRepairMutation()
 
@@ -51,7 +55,11 @@ function VendorRepairForm({ initial }) {
         vendor_id: Number(vendorId),
         expected_return_date: expected || null,
         notes: notes.trim() || null,
-        units: lines.map((l) => ({ unit_id: l.unit.id, problem: l.problem.trim() })),
+        // Accessories khaali = repair job wali list apne aap jaati hai
+        units: lines.map((l) => {
+          const acc = accessoryListBody(l.accessories ?? [])
+          return { unit_id: l.unit.id, problem: l.problem.trim(), ...(acc.length ? { accessories: acc } : {}) }
+        }),
       }).unwrap()
       toast.success('Saved. Now send it to the vendor (Deliver).')
       navigate(`/vendor-repairs/${res.data.id}`)
@@ -114,6 +122,16 @@ function VendorRepairForm({ initial }) {
                       className={`input ${errors[`units.${i}.problem`] ? 'input-error' : ''}`}
                     />
                     <Err msg={errors[`units.${i}.problem`]} />
+                    <div className="mt-3">
+                      <AccessoryListInput
+                        label="Accessories sent with it (optional)"
+                        value={l.accessories ?? []}
+                        onChange={(accessories) => setLines((list) => list.map((x, j) => (j === i ? { ...x, accessories } : x)))}
+                      />
+                      {l.unit.ownership === 'customer' && (l.accessories ?? []).length === 0 && (
+                        <p className="mt-1 text-xs text-slate-500">Left empty: what came with the machine on its repair job goes with it.</p>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-end justify-end md:col-span-1">
                     <button type="button" onClick={() => setLines((list) => list.filter((_, j) => j !== i))} className="btn btn-secondary btn-sm" aria-label="Remove"><Trash2 size={14} /></button>

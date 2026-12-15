@@ -8,9 +8,9 @@ import { useGetGstStatesQuery } from '../../features/gst/gstApi'
 import FormField from '../componenets/ui/FormField'
 import FormSelect from '../componenets/ui/FormSelect'
 import FormTextarea from '../componenets/ui/FormTextarea'
-import { requiredString, phoneField } from '../lib/validators'
+import { requiredString, tenDigitPhoneField } from '../lib/validators'
 import { applyServerErrors } from '../lib/formErrors'
-import { numberRange } from '../lib/inputFilters'
+import { phoneDigits, numberRange } from '../lib/inputFilters'
 
 const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 const PREFIXES = ['invoice_prefix', 'proforma_prefix', 'challan_prefix', 'repair_prefix']
@@ -35,13 +35,14 @@ const schema = z
       .trim()
       .refine((v) => v === '' || GSTIN_RE.test(v), 'Enter a valid 15-character GSTIN')
       .transform((v) => (v === '' ? null : v)),
-    phone: phoneField(30),
+    phone: tenDigitPhoneField(),
     invoice_prefix: prefixField,
     proforma_prefix: prefixField,
     challan_prefix: prefixField,
     repair_prefix: prefixField,
     demo_default_days: intField('Demo days', 1, 365),
     demo_reminder_days_before: intField('Days before', 0, 30),
+    demo_reminder_days_after: intField('Days after', 1, 30),
     reminder_repeat_every_days: intField('Repeat days', 1, 30),
     warranty_reminder_lead_months: intField('Lead months', 0, 12),
   })
@@ -103,13 +104,14 @@ function SettingsForm({ settings, stateOptions }) {
       address: str(settings.address),
       state_code: str(settings.state_code),
       gstin: str(settings.gstin),
-      phone: str(settings.phone),
+      phone: phoneDigits(settings.phone),
       invoice_prefix: str(settings.invoice_prefix),
       proforma_prefix: str(settings.proforma_prefix),
       challan_prefix: str(settings.challan_prefix),
       repair_prefix: str(settings.repair_prefix),
       demo_default_days: str(settings.demo_default_days),
       demo_reminder_days_before: str(settings.demo_reminder_days_before),
+      demo_reminder_days_after: str(settings.demo_reminder_days_after ?? 1),
       reminder_repeat_every_days: str(settings.reminder_repeat_every_days),
       warranty_reminder_lead_months: str(settings.warranty_reminder_lead_months),
     },
@@ -164,7 +166,6 @@ function SettingsForm({ settings, stateOptions }) {
                 registration={register('phone')}
                 error={errors.phone}
                 filter="phone"
-                maxLength={30}
               />
             </div>
           </section>
@@ -198,6 +199,12 @@ function SettingsForm({ settings, stateOptions }) {
                 label="Demo reminder: days before end"
                 registration={register('demo_reminder_days_before')}
                 error={errors.demo_reminder_days_before}
+                filter={numberRange({ max: 30 })}
+              />
+              <FormField
+                label="Demo reminder: days after end"
+                registration={register('demo_reminder_days_after')}
+                error={errors.demo_reminder_days_after}
                 filter={numberRange({ max: 30 })}
               />
               <FormField

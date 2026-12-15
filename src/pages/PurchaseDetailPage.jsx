@@ -45,7 +45,7 @@ export default function PurchaseDetailPage() {
         <div>
           <Link to="/purchases" className="text-sm text-slate-500 hover:underline">← Purchases</Link>
           <h1 className="page-title">
-            {p.supplier_name} · {p.invoice_no}
+            {p.manufacturer?.name ?? p.supplier_name} · {p.invoice_no}
           </h1>
         </div>
         {unitCount > 0 && (
