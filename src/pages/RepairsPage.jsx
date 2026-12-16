@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import usePermission from '../hooks/usePermission'
 import useDebounce from '../hooks/useDebounce'
@@ -13,7 +13,8 @@ const EMPTY = { search: '', status: '', hospital_id: '', standby_needed: '' }
 
 export default function RepairsPage() {
   const { can } = usePermission()
-  const [filters, setFilters] = useState(EMPTY)
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState(() => ({ ...EMPTY, status: params.get('status') ?? '' }))
   const [page, setPage] = useState(1)
   const debouncedSearch = useDebounce(filters.search, 400)
   const { data: hospitals } = useGetHospitalOptionsQuery()

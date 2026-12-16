@@ -18,7 +18,7 @@ export default function SalesPage() {
   const [search, setSearch] = useState('')
   const [params] = useSearchParams()
   const [status, setStatus] = useState(() => params.get('status') ?? '')
-  const [hospitalId, setHospitalId] = useState('')
+  const [hospitalId, setHospitalId] = useState(() => params.get('hospital_id') ?? '')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
