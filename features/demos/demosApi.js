@@ -1,6 +1,6 @@
 import { baseApi } from '../api/baseApi'
 
-// M7: demos. Banane / convert / cancel se units, stock, sales aur movement sab badalte hain.
+// M7: demos. Creating / converting / cancelling changes units, stock, sales and movements.
 const DEMOS = { type: 'Demo', id: 'LIST' }
 const AFTER_CHANGE = [
   DEMOS,
@@ -23,7 +23,7 @@ export const demosApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/demos/${id}` }),
       providesTags: (r, e, id) => [{ type: 'Demo', id }],
     }),
-    // Settings se: duration_days, reminder_days_before, overdue_repeat_days, ending_soon_days, duration_presets
+    // From settings: duration_days, reminder_days_before, overdue_repeat_days, ending_soon_days, duration_presets
     getDemoDefaults: build.query({
       query: () => ({ url: '/demos/defaults' }),
       providesTags: ['Setting'],
@@ -32,7 +32,7 @@ export const demosApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/demos', method: 'post', data: body }),
       invalidatesTags: AFTER_CHANGE,
     }),
-    // Response: nayi sale (SaleResource)
+    // Response: the new sale (SaleResource)
     convertDemo: build.mutation({
       query: ({ id, ...body }) => ({ url: `/demos/${id}/convert`, method: 'post', data: body }),
       invalidatesTags: AFTER_CHANGE,

@@ -10,7 +10,7 @@ export const doctorsApi = baseApi.injectEndpoints({
       providesTags: (result) => [
         ...(result?.data ?? []).map(({ id }) => ({ type: 'Doctor', id })),
         LIST,
-        // Hospital ka naam badle ya hospital delete ho to doctors ki list bhi refresh ho
+        // Refresh the doctor list too when a hospital is renamed or deleted
         { type: 'Hospital', id: 'LIST' },
       ],
     }),

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** Element ki chaudai (px), resize par update. Charts isse SVG ki width lete hain. */
+/** Element width (px), updated on resize. Charts take their SVG width from it. */
 export default function useElementWidth(initial = 320) {
   const ref = useRef(null)
   const [width, setWidth] = useState(initial)

@@ -18,15 +18,15 @@ function FieldError({ error }) {
 }
 
 /**
- * Nayi delivery ya pickup. movementId do (kisi bhi movement ke liye), ya unitId (customer ke paas wali
- * machine ki pickup: backend khud "return" movement bana deta hai).
- * In-house: staff assign karna zaroori. Rapido/porter/courier/other: tracking ref + kam se kam ek proof photo.
+ * New delivery or pickup. Pass movementId (for any movement) or unitId (pickup of a machine the customer has:
+ * the backend creates the "return" movement itself).
+ * In-house: a staff member must be assigned. Rapido / porter / courier / other: tracking ref + at least one proof photo.
  */
 export default function DispatchFormModal(props) {
   const { movementId, unitId, direction, title, onClose } = props
   const { data: defaults, isFetching } = useGetDispatchDefaultsQuery(movementId ? { movement_id: movementId } : { unit_id: unitId })
 
-  // Default OTP numbers aane ke baad hi form banao, taaki woh initial value ban sakein
+  // Build the form only after the default OTP numbers arrive, so they can be its initial values
   if (isFetching || !defaults) {
     return (
       <Modal title={title ?? (direction === 'deliver' ? 'New delivery' : 'Schedule pickup')} onClose={onClose}>
@@ -38,8 +38,8 @@ export default function DispatchFormModal(props) {
   return <DispatchForm {...props} defaults={defaults} />
 }
 
-// pickupUnits: movement ki woh units jo abhi uthayi ja sakti hain. 1 se zyada hon to chun sakte ho (partial return).
-// noOtp: repair vendor (deliver ya pickup) mein OTP nahi lagta, isliye OTP numbers ke box nahi dikhte
+// pickupUnits: units of the movement that can be picked up now. With more than 1 you can choose (partial return).
+// noOtp: no OTP for a repair vendor (deliver or pickup), so the OTP number boxes are hidden
 function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated, defaults, pickupUnits = [], noOtp = false }) {
   const { data: channels } = useGetDeliveryChannelsQuery()
   const { data: users } = useGetActiveUserOptionsQuery()
@@ -48,17 +48,19 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
   const [channel, setChannel] = useState('in_house')
   const [assignee, setAssignee] = useState('')
   const [trackingRef, setTrackingRef] = useState('')
-  // Hospital OT contact + doctor ke number pehle se bhare (badal sakte ho)
+  // Hospital OT contact + doctor numbers prefilled (can be changed)
   const [phone1, setPhone1] = useState(phoneDigits(defaults.data?.otp_phone_1))
   const [phone2, setPhone2] = useState(phoneDigits(defaults.data?.otp_phone_2))
   const [proofs, setProofs] = useState([])
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
-  // Pickup (partial return) ya repair job ki delivery (kuch machines wapas): 2+ units hon to chun sakte ho
+  // Pickup (partial return) or a repair job delivery (some machines back): choose when there are 2+ units
   const choosable = pickupUnits.length > 1
   const [chosen, setChosen] = useState(() => pickupUnits.map((u) => u.id))
 
   const inHouse = channel === 'in_house'
+  // Courier / porter pickup: no OTP (the office receives it by scanning)
+  const withOtp = !noOtp && (direction !== 'pickup' || inHouse)
 
   const pickFiles = (fileList) => {
     const files = Array.from(fileList ?? [])
@@ -75,12 +77,12 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
     if (inHouse && !assignee) e.assigned_user_id = 'Assign a staff member.'
     if (!inHouse && !trackingRef.trim()) e.tracking_ref = 'Enter the booking / tracking reference.'
     if (!inHouse && proofs.length === 0) e.proofs = 'Upload at least one proof photo (booking screenshot or receipt).'
-    if (!noOtp) {
+    if (withOtp) {
       const bad = 'Enter a 10-digit mobile number (starting with 6, 7, 8 or 9)'
       if (phone1 && !/^[6-9]\d{9}$/.test(phone1)) e.otp_phone_1 = bad
       if (phone2 && !/^[6-9]\d{9}$/.test(phone2)) e.otp_phone_2 = bad
     }
-    if (phone1.trim() && phone1.trim() === phone2.trim()) e.otp_phone_2 = 'The two OTP numbers must be different.'
+    if (withOtp && phone1.trim() && phone1.trim() === phone2.trim()) e.otp_phone_2 = 'The two OTP numbers must be different.'
     if (choosable && chosen.length === 0) e.unit_ids = direction === 'pickup' ? 'Choose at least one unit to pick up.' : 'Choose at least one machine to send.'
     setErrors(e)
     if (Object.keys(e).length) return
@@ -92,10 +94,10 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
     fd.append('channel', channel)
     if (inHouse) fd.append('assigned_user_id', assignee)
     if (trackingRef.trim()) fd.append('tracking_ref', trackingRef.trim())
-    if (!noOtp && phone1.trim()) fd.append('otp_phone_1', phone1.trim())
-    if (!noOtp && phone2.trim()) fd.append('otp_phone_2', phone2.trim())
+    if (withOtp && phone1.trim()) fd.append('otp_phone_1', phone1.trim())
+    if (withOtp && phone2.trim()) fd.append('otp_phone_2', phone2.trim())
     proofs.forEach((f) => fd.append('proofs[]', f))
-    // Sirf kuch units chuni hon tabhi bhejo; sab chuni = poori pickup
+    // Send only when some units are chosen; all chosen = full pickup
     if (choosable && chosen.length < pickupUnits.length) chosen.forEach((id) => fd.append('unit_ids[]', id))
 
     try {
@@ -111,7 +113,7 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
           mapped[k.startsWith('proofs') ? 'proofs' : k.startsWith('unit_ids') ? 'unit_ids' : k] = m[0]
         })
         setErrors(mapped)
-        // movement / direction jaise errors kisi field ke neeche nahi aate
+        // Errors such as movement / direction do not belong to any field
         const general = mapped.movement ?? mapped.direction ?? mapped.unit_id
         if (general) toast.error(general)
       }
@@ -184,6 +186,11 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
             {direction === 'pickup'
               ? 'No OTP for a repair vendor. Collect by scanning the label, or tick "Mark collected" once it is picked up.'
               : 'No OTP for a repair vendor. After handing it over (in-house) or confirming on the phone (other channels), tick "Mark delivered".'}
+          </p>
+        ) : direction === 'pickup' && !inHouse ? (
+          <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-800">
+            No OTP and no message to the customer. When the parcel reaches the office, scan each machine on the Scan page and tap
+            &ldquo;Received at office&rdquo;.
           </p>
         ) : (
           <div className="space-y-1">

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-// Galat / purana URL: 404 (pehle seedha dashboard par bhej dete the)
+// Wrong / old URL: 404 (it used to go straight to the dashboard)
 export default function NotFoundPage() {
   return (
     <div className="card mx-auto mt-10 max-w-lg p-8 text-center">

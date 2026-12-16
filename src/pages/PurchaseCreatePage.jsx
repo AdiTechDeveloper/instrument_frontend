@@ -12,7 +12,7 @@ import { numberRange } from '../lib/inputFilters'
 
 const MAX_SERIALS = 200
 const COST_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
-// Machine ki plate par jo serial hota hai: letters, numbers aur - / . _ (space nahi). Backend bhi yahi check karta hai.
+// The serial on the machine's plate: letters, numbers and - / . _ (no spaces). The backend checks the same.
 const SERIAL_ALLOWED = /[^A-Za-z0-9\-/._]/g
 const SERIAL_RE = /^[A-Za-z0-9][A-Za-z0-9\-/._]*$/
 
@@ -23,9 +23,9 @@ const newLine = () => ({ key: newKey(), product_id: '', qty: '1', unit_cost: '',
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 /**
- * Purchase: hum seedha manufacturer se kharidte hain. Pehle manufacturer chuno, phir sirf usi ke products aate hain.
- * Machine (serialized) ke har piece ka manufacturer serial alag box mein ("+ Add serial"). Barcode scanner se
- * scan karke Enter dabao to agla khaali box apne aap khul jaata hai.
+ * Purchase: we buy straight from the manufacturer. Choose the manufacturer first; only its products are offered.
+ * Each piece of a machine (serialized) gets its manufacturer serial in its own box ("+ Add serial"). Scanning with a
+ * barcode scanner (which presses Enter) opens the next empty box by itself.
  */
 export default function PurchaseCreatePage() {
   const navigate = useNavigate()
@@ -58,7 +58,7 @@ export default function PurchaseCreatePage() {
   const addSerial = (i) => {
     const serial = newSerial()
     setLines((list) => list.map((l, j) => (j === i ? { ...l, serials: [...l.serials, serial] } : l)))
-    // Naye box par cursor
+    // Cursor in the new box
     requestAnimationFrame(() => document.getElementById(`serial-${serial.key}`)?.focus())
   }
   const removeSerial = (i, k) =>
@@ -69,13 +69,13 @@ export default function PurchaseCreatePage() {
 
   const changeManufacturer = (id) => {
     setManufacturerId(id)
-    // Doosre manufacturer ke products is purchase mein nahi aa sakte
+    // Another manufacturer's products cannot be in this purchase
     if (lines.some((l) => l.product_id)) toast('Lines cleared: choose products of the new manufacturer.', { icon: 'ℹ️' })
     setLines([newLine()])
     setErrors({})
   }
 
-  // ---- validation (backend bhi yahi rules check karta hai)
+  // ---- validation (the backend checks the same rules)
   const validate = () => {
     const e = {}
     if (!manufacturerId) e.manufacturer_id = 'Choose the manufacturer'
@@ -84,7 +84,7 @@ export default function PurchaseCreatePage() {
     else if (invoiceDate > today()) e.invoice_date = 'Invoice date cannot be in the future'
     if (lines.length === 0) e.items = 'Add at least one line'
 
-    const seen = new Map() // "productId|serial" -> pehli jagah
+    const seen = new Map() // "productId|serial" -> first position
     lines.forEach((l, i) => {
       const type = productType(l.product_id)
       if (!l.product_id) e[`items.${i}.product_id`] = 'Select a product'
@@ -98,7 +98,7 @@ export default function PurchaseCreatePage() {
         l.serials.forEach((s, k) => {
           const v = s.value.trim()
           if (!v) {
-            // Khaali box: agar aur serial bhare hain to bas bata do (ya hata do)
+            // Empty box: if other serials are filled, just say so (or remove it)
             if (filled.length > 0) e[`items.${i}.mfr_serials.${k}`] = 'Enter the serial or remove this box'
             return
           }
@@ -146,8 +146,8 @@ export default function PurchaseCreatePage() {
       navigate(`/purchases/${res.data.id}`)
     } catch (err) {
       if (err?.data?.errors) {
-        // Backend ke keys same hain (items.0.mfr_serials.2 = line 1 ka teesra serial box).
-        // Serial ke index khaali boxes hata kar hote hain, isliye unhe asli box par map karte hain.
+        // The backend keys match (items.0.mfr_serials.2 = line 1's third serial box).
+        // Serial indexes skip empty boxes, so map them back to the real box.
         const mapped = {}
         Object.entries(err.data.errors).forEach(([k, v]) => {
           const m = k.match(/^items\.(\d+)\.mfr_serials\.(\d+)$/)
@@ -299,7 +299,7 @@ export default function PurchaseCreatePage() {
                                   placeholder="e.g. SN-10045"
                                   onChange={(e) => patchSerial(i, k, e.target.value.replace(SERIAL_ALLOWED, ''))}
                                   onKeyDown={(e) => {
-                                    // Scanner Enter bhejta hai: agla box khol do (form submit nahi)
+                                    // The scanner sends Enter: open the next box (do not submit the form)
                                     if (e.key === 'Enter') {
                                       e.preventDefault()
                                       if (s.value.trim() && l.serials.length < MAX_SERIALS) addSerial(i)

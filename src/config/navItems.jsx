@@ -22,6 +22,8 @@ import {
   MessageSquareText,
   ScrollText,
   FileSpreadsheet,
+  CalendarCheck,
+  Sparkles,
 } from "lucide-react";
 
 export const navGroups = [
@@ -29,6 +31,8 @@ export const navGroups = [
     title: null,
     items: [
       { label: "Dashboard", to: "/", icon: LayoutDashboard, permission: null },
+      // superAdmin: shown only to the super admin (business chat with Gemini)
+      { label: "AI assistant", to: "/ai", icon: Sparkles, permission: null, superAdmin: true },
     ],
   },
   {
@@ -43,6 +47,7 @@ export const navGroups = [
     title: "Sales",
     items: [
       { label: "Sales", to: "/sales", icon: Receipt, permission: "sales.view" },
+      { label: "Warranty & AMC", to: "/amc", icon: CalendarCheck, permission: "sales.view" },
       { label: "Demos", to: "/demos", icon: Presentation, permission: "demos.view" },
     ],
   },
@@ -58,7 +63,7 @@ export const navGroups = [
     title: "Inventory",
     items: [
       { label: "Purchases", to: "/purchases", icon: ShoppingCart, permission: "purchases.view" },
-      // Stock: units.view ya stock.view mein se koi ek ho to dikhe
+      // Stock: shown with either units.view or stock.view
       { label: "Stock", to: "/stock", icon: Boxes, permission: ["units.view", "stock.view"] },
       { label: "Repairs", to: "/repairs", icon: Hammer, permission: "repairs.view" },
     ],

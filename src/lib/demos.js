@@ -1,10 +1,12 @@
-// Demo ki state (backend DemoResource.state) ka badge
+// Demo state badge (backend DemoResource.state)
 export const DEMO_STATE = {
   to_dispatch: { label: 'To dispatch', className: 'badge-purple' },
   out_for_delivery: { label: 'Out for delivery', className: 'badge-blue' },
   on_demo: { label: 'On demo', className: 'badge-green' },
   ending_soon: { label: 'Ending soon', className: 'bg-amber-50 text-amber-700' },
   overdue: { label: 'Overdue', className: 'bg-red-50 text-red-700' },
+  returning: { label: 'Collected · coming back', className: 'badge-blue' },
+  count_back: { label: 'Count accessories', className: 'bg-amber-50 text-amber-700' },
   closed: { label: 'Closed', className: 'badge-gray' },
   cancelled: { label: 'Cancelled', className: 'badge-gray' },
 }
@@ -25,7 +27,7 @@ export function daysLeftText(days) {
   return `${-days} day${days === -1 ? '' : 's'} overdue`
 }
 
-// Har unit line ka natija
+// Outcome of each unit line
 export const OUTCOME = {
   out: { label: 'At hospital / out', className: 'badge-blue' },
   returned: { label: 'Returned', className: 'badge-gray' },
@@ -41,7 +43,7 @@ export const accessoryCountText = (i) =>
     .filter(Boolean)
     .join(' · ')
 
-// yyyy-mm-dd + days -> yyyy-mm-dd (timezone se bachne ke liye UTC mein)
+// yyyy-mm-dd + days -> yyyy-mm-dd (in UTC to avoid time zone shifts)
 export function addDays(date, days) {
   if (!date || !Number.isFinite(days)) return ''
   const d = new Date(`${date}T00:00:00Z`)

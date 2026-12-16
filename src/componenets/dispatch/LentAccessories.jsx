@@ -8,9 +8,9 @@ const OUTCOME = { returned: 'Back', missing: 'Missing', sold: 'Sold', transferre
 const num = (v) => v.replace(/\D/g, '').slice(0, 4)
 
 /**
- * Demo / standby / emergency ke saath gayi hamari stock accessories (bina serial, qty mein).
- * Unit wapas aane ke baad office ginta hai: kitni aayi (stock mein wapas) aur kitni missing.
- * Sab ginti hone tak movement khula rehta hai.
+ * Our stock accessories that went with a demo / standby / emergency (no serial, by qty).
+ * After the unit is back the office counts them: how many came back (back to stock) and how many are missing.
+ * The movement stays open until everything is counted.
  */
 export default function LentAccessories({ movement: m }) {
   const lines = m.items.filter((i) => !i.unit)

@@ -13,7 +13,7 @@ export const usersApi = baseApi.injectEndpoints({
       ],
     }),
 
-    // Roles aur grouped permissions (form ke liye). Kam hi badalta hai, isliye ek ghanta cache.
+    // Roles and grouped permissions (for the form). Rarely changes, so cached for an hour.
     getAccessOptions: build.query({
       query: () => ({ url: '/access-options' }),
       keepUnusedDataFor: 3600,

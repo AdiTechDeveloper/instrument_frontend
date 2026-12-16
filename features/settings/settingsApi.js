@@ -2,7 +2,7 @@ import { baseApi } from '../api/baseApi'
 
 export const settingsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    // Company settings: ek hi row, isliye URL mein id nahi
+    // Company settings: a single row, so no id in the URL
     getSettings: build.query({
       query: () => ({ url: '/settings' }),
       providesTags: ['Setting'],
@@ -13,7 +13,7 @@ export const settingsApi = baseApi.injectEndpoints({
       invalidatesTags: ['Setting'],
     }),
 
-    // in_house, rapido, porter, courier, other. Fixed list, isliye ek din cache.
+    // in_house, rapido, porter, courier, other. A fixed list, so cached for a day.
     getDeliveryChannels: build.query({
       query: () => ({ url: '/delivery-channels' }),
       keepUnusedDataFor: 86400,

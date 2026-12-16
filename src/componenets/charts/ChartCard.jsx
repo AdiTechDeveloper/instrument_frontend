@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Table2, BarChart3 } from 'lucide-react'
 
 /**
- * Har chart ka dabba: title, chhota subtitle, aur "Table" button (chart ka table wala roop: har value bina hover ke
- * padhi ja sake). table = { columns: [..], rows: [[..], ..] }. busy = naya data aa raha hai (purana chart halka dikhta hai).
+ * The box around every chart: title, short subtitle and a "Table" button (the chart as a table, so every value can be
+ * read without hovering). table = { columns: [..], rows: [[..], ..] }. busy = new data is loading (the old chart is dimmed).
  */
 export default function ChartCard({ title, subtitle, table, busy = false, action, children, className = '' }) {
   const [asTable, setAsTable] = useState(false)
@@ -58,7 +58,7 @@ export default function ChartCard({ title, subtitle, table, busy = false, action
   )
 }
 
-/** Chart ke upar tooltip: value pehle (bold), naam baad mein. x / y = container ke andar px. */
+/** Tooltip above the chart: value first (bold), name after. x / y = px inside the container. */
 export function ChartTooltip({ x, y, width, children }) {
   const flip = x > width - 170
   return (
@@ -72,7 +72,7 @@ export function ChartTooltip({ x, y, width, children }) {
   )
 }
 
-/** Tooltip / legend mein series ki pehchaan: chhoti line (line chart) ya square (bars) */
+/** Series key in a tooltip / legend: a short line (line chart) or a square (bars) */
 export function SeriesKey({ color, shape = 'line' }) {
   return shape === 'line' ? (
     <span className="inline-block h-0.5 w-3 shrink-0 rounded-full" style={{ background: color }} />

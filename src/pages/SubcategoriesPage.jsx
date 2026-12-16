@@ -41,7 +41,7 @@ export default function SubcategoriesPage() {
   const rows = data?.data ?? []
   const meta = data?.meta
 
-  // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+  // If the last page is empty after a delete, go to the previous page (adjusted in render, not in an effect)
   const lastPage = Math.max(1, meta?.last_page ?? 1)
   if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
@@ -65,7 +65,7 @@ export default function SubcategoriesPage() {
       await deleteSubcategory(deleteTarget.id).unwrap()
       toast.success('Subcategory deleted.')
     } catch {
-      // 403/404/409 ka toast interceptor de chuka hai
+      // The interceptor has already toasted 403/404/409
     } finally {
       setDeleteTarget(null)
     }

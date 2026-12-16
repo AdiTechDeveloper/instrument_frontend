@@ -21,7 +21,7 @@ export default function PurchaseDetailPage() {
     try {
       await openFile(url)
     } catch {
-      // toast interceptor de chuka hai
+      // the interceptor has already shown the toast
     } finally {
       setPrinting(null)
     }
@@ -104,6 +104,7 @@ export default function PurchaseDetailPage() {
           {item.product.type === 'batch' ? (
             <p className="px-5 py-3 text-sm text-slate-500">Added to accessories stock.</p>
           ) : (
+            <div className="overflow-x-auto">
             <table className="data-table">
               <thead>
                 <tr>
@@ -134,6 +135,7 @@ export default function PurchaseDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       ))}

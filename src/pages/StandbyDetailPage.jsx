@@ -22,7 +22,7 @@ import { checkStockAccessories, stockAccessoriesBody } from '../lib/accessories'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-// Standby units dena (give: ek ya kai) ya kharab units badalna (replace: kaunse kharab + reason + naye units)
+// Give standby units (one or more) or replace faulty ones (which are faulty + reason + new units)
 function UnitModal({ caseId, replace, outUnits = [], onClose }) {
   const [units, setUnits] = useState([])
   const [accessories, setAccessories] = useState([]) // give: { key, product_id, qty }
@@ -183,7 +183,7 @@ export default function StandbyDetailPage() {
         </div>
       )}
 
-      {/* Machine A repair nahi ho sakti: 2 raaste */}
+      {/* Machine A cannot be repaired: 2 ways */}
       {c.status === 'open' && c.outcome !== 'kept' && can('standby.update') && c.out_units.length > 0 && (
         <div className="card space-y-2 p-4 text-sm">
           <h2 className="font-semibold">Machine cannot be repaired?</h2>

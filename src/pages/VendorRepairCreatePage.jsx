@@ -14,7 +14,7 @@ import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
-// ?unit=ID (repair page se "Send to vendor") ho to woh unit pehle se list mein. Unit aane ke baad hi form banta hai.
+// With ?unit=ID ("Send to vendor" from the repair page) that unit is already in the list. The form is built once the unit loads.
 export default function VendorRepairCreatePage() {
   const [params] = useSearchParams()
   const unitId = params.get('unit')
@@ -55,7 +55,7 @@ function VendorRepairForm({ initial }) {
         vendor_id: Number(vendorId),
         expected_return_date: expected || null,
         notes: notes.trim() || null,
-        // Accessories khaali = repair job wali list apne aap jaati hai
+        // Empty accessories = the repair job's list goes along by itself
         units: lines.map((l) => {
           const acc = accessoryListBody(l.accessories ?? [])
           return { unit_id: l.unit.id, problem: l.problem.trim(), ...(acc.length ? { accessories: acc } : {}) }

@@ -15,17 +15,18 @@ import { useCreateSaleMutation } from '../../features/sales/salesApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
-import { AMC_CHOICES, amcMonthsOf } from '../lib/sales'
+import { AMC_CHOICES, amcMonthsOf, periodEnd, visitDatesError } from '../lib/sales'
+import VisitDatesInput from '../componenets/sales/VisitDatesInput'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
 const today = () => new Date().toISOString().slice(0, 10)
 const isMoney = (v) => /^\d+(\.\d{1,2})?$/.test(v ?? '')
 
-// Line ke andar ka error text (server ya client)
+// Error text inside a line (server or client)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
-// Sale mein price bharna zaroori hai, isliye prices.view ke bina form hi nahi (backend bhi 403 deta hai).
+// A sale needs prices, so without prices.view there is no form at all (the backend returns 403 too).
 export default function SaleCreatePage() {
   const { can } = usePermission()
   if (!can('prices.view')) {
@@ -51,7 +52,7 @@ function SaleForm() {
   const [invoiceDate, setInvoiceDate] = useState(today())
   const [leadMonths, setLeadMonths] = useState('1')
   const [notes, setNotes] = useState('')
-  const [units, setUnits] = useState([]) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services }
+  const [units, setUnits] = useState([]) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
   const [accessories, setAccessories] = useState([]) // { key, product_id, qty, unit_price }
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
@@ -71,17 +72,20 @@ function SaleForm() {
 
   // ---- lines
   const addUnit = (unit) => {
-    const months = products[String(unit.product?.id)]?.default_warranty_months || 12
+    // Product default (0 = No warranty)
+    const months = products[String(unit.product?.id)]?.default_warranty_months ?? 12
+    const preset = months === 0 || WARRANTY_CHOICES.includes(months)
     setUnits((list) => [
       ...list,
       {
         unit,
         unit_price: '',
-        warranty_choice: WARRANTY_CHOICES.includes(months) ? String(months) : 'custom',
-        warranty_custom: WARRANTY_CHOICES.includes(months) ? '' : String(months),
+        warranty_choice: preset ? String(months) : 'custom',
+        warranty_custom: preset ? '' : String(months),
         amc_choice: '',
         amc_months: '',
         amc_services: '',
+        amc_visit_dates: null,
       },
     ])
     setErrors({})
@@ -90,7 +94,7 @@ function SaleForm() {
   const patchAcc = (i, patch) => setAccessories((list) => list.map((l, j) => (j === i ? { ...l, ...patch } : l)))
   const warrantyOf = (l) => Number(l.warranty_choice === 'custom' ? l.warranty_custom : l.warranty_choice)
 
-  // ---- totals (preview; final GST split CGST/SGST ya IGST server hospital ke state se karta hai)
+  // ---- totals (preview; the server makes the final GST split, CGST/SGST or IGST, from the hospital's state)
   const gstOf = (productId) => Number(products[String(productId)]?.gst_rate ?? 0)
   const lines = [
     ...units.map((l) => ({ amount: Number(l.unit_price) || 0, gst: gstOf(l.unit.product?.id) })),
@@ -109,12 +113,17 @@ function SaleForm() {
     units.forEach((l, i) => {
       if (!isMoney(l.unit_price)) e[`units.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
       const w = warrantyOf(l)
-      if (!Number.isInteger(w) || w < 1 || w > 120) e[`units.${i}.warranty_months`] = 'Warranty must be 1 to 120 months'
+      if (l.warranty_choice === 'custom' && (!Number.isInteger(w) || w < 1 || w > 120)) e[`units.${i}.warranty_months`] = 'Warranty must be 1 to 120 months'
       const amc = amcMonthsOf(l)
       const services = Number(l.amc_services || 0)
       if (l.amc_choice === 'custom' && (!Number.isInteger(amc) || amc < 1 || amc > 120)) e[`units.${i}.amc_months`] = 'AMC must be 1 to 120 months'
       if (!Number.isInteger(services) || services < 0 || services > 24) e[`units.${i}.amc_services`] = '0 to 24 services'
       else if (services > 0 && amc === 0) e[`units.${i}.amc_services`] = 'Set AMC months for the services'
+      else if (services > 0 && amc > 0 && l.amc_visit_dates && invoiceDate) {
+        // The AMC runs with the warranty: from the invoice date
+        const msg = visitDatesError(l.amc_visit_dates, invoiceDate, periodEnd(invoiceDate, amc))
+        if (msg) e[`units.${i}.amc_visit_dates`] = msg
+      }
     })
     const seen = new Set()
     accessories.forEach((a, i) => {
@@ -148,6 +157,8 @@ function SaleForm() {
         warranty_months: warrantyOf(l),
         amc_months: amcMonthsOf(l),
         amc_services: Number(l.amc_services || 0),
+        // Only when the office changed the dates; otherwise the backend spaces them evenly
+        ...(l.amc_visit_dates && Number(l.amc_services) > 0 && amcMonthsOf(l) > 0 ? { amc_visit_dates: l.amc_visit_dates } : {}),
       })),
       accessories: accessories.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), unit_price: a.unit_price })),
     }
@@ -166,7 +177,7 @@ function SaleForm() {
     }
   }
 
-  // Errors jo kisi field ke neeche nahi dikhte (jaise company state missing, stock kam)
+  // Errors that do not show under a field (e.g. company state missing, not enough stock)
   const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.)/
   const general = Object.entries(errors).filter(([k]) => !shown.test(k))
 
@@ -211,10 +222,11 @@ function SaleForm() {
             <Err msg={errors.invoice_date} />
           </div>
           <div>
-            <label className="label mb-1.5 block">Remind before expiry</label>
+            <label className="label mb-1.5 block">Warranty expiry reminder</label>
             <select value={leadMonths} onChange={(e) => setLeadMonths(e.target.value)} className="input">
               {[1, 2, 3].map((m) => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''} before</option>)}
             </select>
+            <p className="mt-1 text-xs text-slate-500">The hospital gets a message this long before the warranty (and the AMC, if any) ends.</p>
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Notes (optional)</label>
@@ -253,6 +265,7 @@ function SaleForm() {
                     <label className="label mb-1.5 block">Warranty</label>
                     <div className="flex gap-2">
                       <select value={l.warranty_choice} onChange={(e) => patchUnit(i, { warranty_choice: e.target.value })} className="input">
+                        <option value="0">No warranty</option>
                         {WARRANTY_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                         <option value="custom">Custom</option>
                       </select>
@@ -271,13 +284,13 @@ function SaleForm() {
                   <div className="md:col-span-2">
                     <label className="label mb-1.5 block">AMC</label>
                     <div className="flex gap-2">
-                      <select value={l.amc_choice} onChange={(e) => patchUnit(i, { amc_choice: e.target.value, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
+                      <select value={l.amc_choice} onChange={(e) => patchUnit(i, { amc_choice: e.target.value, amc_visit_dates: null, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
                         <option value="">No AMC</option>
                         {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                         <option value="custom">Custom</option>
                       </select>
                       {l.amc_choice === 'custom' && (
-                        <input inputMode="numeric" placeholder="Months" value={l.amc_months} onChange={(e) => patchUnit(i, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3) })} className="input w-20" />
+                        <input inputMode="numeric" placeholder="Months" value={l.amc_months} onChange={(e) => patchUnit(i, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3), amc_visit_dates: null })} className="input w-20" />
                       )}
                     </div>
                     <Err msg={errors[`units.${i}.amc_months`]} />
@@ -290,7 +303,7 @@ function SaleForm() {
                         disabled={!l.amc_choice}
                         placeholder={l.amc_choice ? 'e.g. 2' : 'Choose AMC'}
                         value={l.amc_services}
-                        onChange={(e) => patchUnit(i, { amc_services: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+                        onChange={(e) => patchUnit(i, { amc_services: e.target.value.replace(/\D/g, '').slice(0, 2), amc_visit_dates: null })}
                         className={`input ${errors[`units.${i}.amc_services`] ? 'input-error' : ''}`}
                       />
                       <Err msg={errors[`units.${i}.amc_services`]} />
@@ -299,6 +312,21 @@ function SaleForm() {
                       <Trash2 size={14} />
                     </button>
                   </div>
+                  {amcMonthsOf(l) > 0 && invoiceDate && (
+                    <div className="md:col-span-12">
+                      <p className="mb-2 text-xs text-slate-500">
+                        The AMC runs alongside the warranty, from the invoice date.
+                      </p>
+                      <VisitDatesInput
+                        from={invoiceDate}
+                        to={periodEnd(invoiceDate, amcMonthsOf(l))}
+                        count={Number(l.amc_services || 0)}
+                        value={l.amc_visit_dates}
+                        onChange={(d) => patchUnit(i, { amc_visit_dates: d })}
+                        error={errors[`units.${i}.amc_visit_dates`]}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

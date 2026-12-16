@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
@@ -19,10 +20,19 @@ const MAX_CHIPS = 2
 export default function DoctorsPage() {
   const { can } = usePermission()
 
-  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  // Coming from the topbar search (?q=...): the search box is filled
+  const [searchParams] = useSearchParams()
+  const urlQ = searchParams.get('q') ?? ''
+  const [seenQ, setSeenQ] = useState(urlQ)
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: urlQ })
   const [sort, setSort] = useState('name')
   const [direction, setDirection] = useState('asc')
   const [page, setPage] = useState(1)
+  if (urlQ !== seenQ) {
+    setSeenQ(urlQ)
+    setFilters({ ...EMPTY_FILTERS, search: urlQ })
+    setPage(1)
+  }
   const [formModal, setFormModal] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
@@ -45,7 +55,7 @@ export default function DoctorsPage() {
   const rows = data?.data ?? []
   const meta = data?.meta
 
-  // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+  // If the last page is empty after a delete, go to the previous page (adjusted in render, not in an effect)
   const lastPage = Math.max(1, meta?.last_page ?? 1)
   if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
@@ -69,7 +79,7 @@ export default function DoctorsPage() {
       await deleteDoctor(deleteTarget.id).unwrap()
       toast.success('Doctor deleted.')
     } catch {
-      // Error ka toast interceptor de chuka hai
+      // The interceptor has already shown the error toast
     } finally {
       setDeleteTarget(null)
     }

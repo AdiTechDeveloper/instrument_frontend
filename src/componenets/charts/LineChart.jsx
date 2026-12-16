@@ -11,11 +11,11 @@ const TOP = 12
 const RIGHT_LABELS = 86
 
 /**
- * Kai series ki line chart (jaise repair jobs aaye vs poore hue). labels = x-axis ke naam, long = tooltip ke naam,
- * series = [{ key, name, color, values: [..] }]. Pointer jis mahine par ho, wahan crosshair + sab series ki value.
- * Line ke aakhir mein naam + value, agar dono labels door hon; warna sirf legend (upar) se pehchaan.
+ * Line chart of several series (e.g. repair jobs booked vs finished). labels = x-axis names, long = tooltip names,
+ * series = [{ key, name, color, values: [..] }]. Crosshair + every series' value at the pointer's position.
+ * Name + value at the end of each line when the labels are far apart; otherwise only the legend (above) names them.
  */
-export default function LineChart({ labels, long = labels, series }) {
+export default function LineChart({ labels, long = labels, series, onSelect, selectHint = 'open' }) {
   const [ref, width] = useElementWidth()
   const [hover, setHover] = useState(null)
   const n = labels.length
@@ -25,8 +25,10 @@ export default function LineChart({ labels, long = labels, series }) {
   const plotW = width - LEFT - RIGHT_LABELS
   const xOf = (i) => LEFT + (n <= 1 ? plotW / 2 : (plotW * i) / (n - 1))
   const yOf = (v) => TOP + PLOT_H - (v / top) * PLOT_H
+  // 30 days: no room for every name, so every second / third
+  const labelEvery = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(plotW / 46))))
 
-  // Aakhri points ke labels: takraate hon (14px se kam faasla) to nahi dikhate
+  // End labels: hidden when they would collide (less than 14px apart)
   const ends = series.map((s) => yOf(s.values[n - 1] ?? 0))
   const endLabels = ends.every((y, i) => ends.every((o, j) => i === j || Math.abs(y - o) >= 14))
 
@@ -54,12 +56,15 @@ export default function LineChart({ labels, long = labels, series }) {
           onPointerMove={pick}
           onPointerDown={pick}
           onPointerLeave={() => setHover(null)}
+          onClick={onSelect ? () => hover !== null && onSelect(hover) : undefined}
+          style={onSelect ? { cursor: 'pointer' } : undefined}
           tabIndex={0}
           onFocus={() => setHover(n - 1)}
           onBlur={() => setHover(null)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') setHover((h) => Math.max(0, (h ?? n - 1) - 1))
             if (e.key === 'ArrowRight') setHover((h) => Math.min(n - 1, (h ?? 0) + 1))
+            if (onSelect && e.key === 'Enter' && hover !== null) onSelect(hover)
           }}
         >
           {ticks.map((t) => (
@@ -70,7 +75,7 @@ export default function LineChart({ labels, long = labels, series }) {
               </text>
             </g>
           ))}
-          {labels.map((l, i) => (
+          {labels.map((l, i) => i % labelEvery === 0 && (
             <text key={l + i} x={xOf(i)} y={TOP + PLOT_H + 16} textAnchor="middle" fontSize="11" fill={CHROME.muted}>{l}</text>
           ))}
           {hover !== null && <line x1={xOf(hover)} x2={xOf(hover)} y1={TOP} y2={TOP + PLOT_H} stroke={CHROME.axis} strokeWidth="1" />}
@@ -84,7 +89,7 @@ export default function LineChart({ labels, long = labels, series }) {
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              {/* Aakhri point, aur hover wala point: 8px dot, 2px white ring */}
+              {/* Last point and the hovered point: 8px dot, 2px white ring */}
               {[n - 1, hover].filter((i, k, a) => i !== null && a.indexOf(i) === k).map((i) => (
                 <circle key={i} cx={xOf(i)} cy={yOf(s.values[i] ?? 0)} r="4" fill={s.color} stroke={CHROME.surface} strokeWidth="2" />
               ))}
@@ -107,6 +112,7 @@ export default function LineChart({ labels, long = labels, series }) {
                 <span className="text-slate-500">{s.name}</span>
               </div>
             ))}
+            {onSelect && <div className="mt-1 text-[11px] text-slate-400">Click to {selectHint}</div>}
           </ChartTooltip>
         )}
       </div>

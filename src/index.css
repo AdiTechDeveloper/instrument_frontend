@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
+/* Dark mode: <html class="dark"> (topbar moon / sun button, lib/theme.js) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  /* Brand color: sirf yahan badlo, poora app badal jayega */
+  /* Brand colour: change it only here and the whole app follows */
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-500: #6366f1;
@@ -11,10 +14,190 @@
   --color-brand-700: #4338ca;
 }
 
+/* Light: chart chrome + series (dataviz reference palette, validated on #ffffff) */
+:root {
+  --chart-text: #0f172a;
+  --chart-muted: #64748b;
+  --chart-grid: #e2e8f0;
+  --chart-axis: #cbd5e1;
+  --chart-surface: #ffffff;
+  --chart-track: #cce3fd;
+  --chart-track-critical: #f8d4d4;
+  --delta-up: #006c10;
+  --delta-down: #b91c1c;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --toast-bg: #ffffff;
+  --toast-fg: #0f172a;
+}
+
+/*
+ * Dark: the palette is remapped, so every page follows without per-page classes.
+ * white = card surface, slate / gray run dark -> light, pale tints (50-200) become dark tints and
+ * text shades (600-900) light ones. Series: the same eight hues stepped for dark (validated on #0f172a).
+ */
+.dark {
+  color-scheme: dark;
+  --color-white: #111a2b;
+  --color-slate-50: #0b1220;
+  --color-slate-100: #1a2335;
+  --color-slate-200: #2a3548;
+  --color-slate-300: #3a475c;
+  --color-slate-400: #7d8aa0;
+  --color-slate-500: #98a4b8;
+  --color-slate-600: #b4bfcf;
+  --color-slate-700: #cfd7e3;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+  --color-gray-50: #0b1220;
+  --color-gray-100: #1a2335;
+  --color-gray-200: #2a3548;
+  --color-gray-300: #3a475c;
+  --color-gray-400: #7d8aa0;
+  --color-gray-500: #98a4b8;
+  --color-gray-600: #b4bfcf;
+  --color-gray-700: #cfd7e3;
+  --color-gray-800: #e2e8f0;
+  --color-gray-900: #f1f5f9;
+  --color-gray-950: #f8fafc;
+  --color-red-50: color-mix(in oklab, #ef4444 16%, #111a2b);
+  --color-red-100: color-mix(in oklab, #ef4444 24%, #111a2b);
+  --color-red-200: color-mix(in oklab, #ef4444 40%, #111a2b);
+  --color-red-600: #f87171;
+  --color-red-700: color-mix(in oklab, #f87171 80%, white);
+  --color-red-800: color-mix(in oklab, #f87171 62%, white);
+  --color-red-900: color-mix(in oklab, #f87171 45%, white);
+  --color-emerald-50: color-mix(in oklab, #10b981 16%, #111a2b);
+  --color-emerald-100: color-mix(in oklab, #10b981 24%, #111a2b);
+  --color-emerald-200: color-mix(in oklab, #10b981 40%, #111a2b);
+  --color-emerald-600: #34d399;
+  --color-emerald-700: color-mix(in oklab, #34d399 80%, white);
+  --color-emerald-800: color-mix(in oklab, #34d399 62%, white);
+  --color-emerald-900: color-mix(in oklab, #34d399 45%, white);
+  --color-green-50: color-mix(in oklab, #22c55e 16%, #111a2b);
+  --color-green-100: color-mix(in oklab, #22c55e 24%, #111a2b);
+  --color-green-200: color-mix(in oklab, #22c55e 40%, #111a2b);
+  --color-green-600: #4ade80;
+  --color-green-700: color-mix(in oklab, #4ade80 80%, white);
+  --color-green-800: color-mix(in oklab, #4ade80 62%, white);
+  --color-green-900: color-mix(in oklab, #4ade80 45%, white);
+  --color-amber-50: color-mix(in oklab, #f59e0b 16%, #111a2b);
+  --color-amber-100: color-mix(in oklab, #f59e0b 24%, #111a2b);
+  --color-amber-200: color-mix(in oklab, #f59e0b 40%, #111a2b);
+  --color-amber-600: #fbbf24;
+  --color-amber-700: color-mix(in oklab, #fbbf24 80%, white);
+  --color-amber-800: color-mix(in oklab, #fbbf24 62%, white);
+  --color-amber-900: color-mix(in oklab, #fbbf24 45%, white);
+  --color-yellow-50: color-mix(in oklab, #eab308 16%, #111a2b);
+  --color-yellow-100: color-mix(in oklab, #eab308 24%, #111a2b);
+  --color-yellow-200: color-mix(in oklab, #eab308 40%, #111a2b);
+  --color-yellow-600: #facc15;
+  --color-yellow-700: color-mix(in oklab, #facc15 80%, white);
+  --color-yellow-800: color-mix(in oklab, #facc15 62%, white);
+  --color-yellow-900: color-mix(in oklab, #facc15 45%, white);
+  --color-sky-50: color-mix(in oklab, #0ea5e9 16%, #111a2b);
+  --color-sky-100: color-mix(in oklab, #0ea5e9 24%, #111a2b);
+  --color-sky-200: color-mix(in oklab, #0ea5e9 40%, #111a2b);
+  --color-sky-600: #38bdf8;
+  --color-sky-700: color-mix(in oklab, #38bdf8 80%, white);
+  --color-sky-800: color-mix(in oklab, #38bdf8 62%, white);
+  --color-sky-900: color-mix(in oklab, #38bdf8 45%, white);
+  --color-blue-50: color-mix(in oklab, #3b82f6 16%, #111a2b);
+  --color-blue-100: color-mix(in oklab, #3b82f6 24%, #111a2b);
+  --color-blue-200: color-mix(in oklab, #3b82f6 40%, #111a2b);
+  --color-blue-600: #60a5fa;
+  --color-blue-700: color-mix(in oklab, #60a5fa 80%, white);
+  --color-blue-800: color-mix(in oklab, #60a5fa 62%, white);
+  --color-blue-900: color-mix(in oklab, #60a5fa 45%, white);
+  --color-violet-50: color-mix(in oklab, #8b5cf6 16%, #111a2b);
+  --color-violet-100: color-mix(in oklab, #8b5cf6 24%, #111a2b);
+  --color-violet-200: color-mix(in oklab, #8b5cf6 40%, #111a2b);
+  --color-violet-600: #a78bfa;
+  --color-violet-700: color-mix(in oklab, #a78bfa 80%, white);
+  --color-violet-800: color-mix(in oklab, #a78bfa 62%, white);
+  --color-violet-900: color-mix(in oklab, #a78bfa 45%, white);
+  --color-purple-50: color-mix(in oklab, #a855f7 16%, #111a2b);
+  --color-purple-100: color-mix(in oklab, #a855f7 24%, #111a2b);
+  --color-purple-200: color-mix(in oklab, #a855f7 40%, #111a2b);
+  --color-purple-600: #c084fc;
+  --color-purple-700: color-mix(in oklab, #c084fc 80%, white);
+  --color-purple-800: color-mix(in oklab, #c084fc 62%, white);
+  --color-purple-900: color-mix(in oklab, #c084fc 45%, white);
+  --color-indigo-50: color-mix(in oklab, #6366f1 16%, #111a2b);
+  --color-indigo-100: color-mix(in oklab, #6366f1 24%, #111a2b);
+  --color-indigo-200: color-mix(in oklab, #6366f1 40%, #111a2b);
+  --color-indigo-600: #818cf8;
+  --color-indigo-700: color-mix(in oklab, #818cf8 80%, white);
+  --color-indigo-800: color-mix(in oklab, #818cf8 62%, white);
+  --color-indigo-900: color-mix(in oklab, #818cf8 45%, white);
+  --color-brand-50: color-mix(in oklab, #6366f1 16%, #111a2b);
+  --color-brand-100: color-mix(in oklab, #6366f1 24%, #111a2b);
+  --color-brand-200: color-mix(in oklab, #6366f1 40%, #111a2b);
+  --color-brand-600: #818cf8;
+  --color-brand-700: color-mix(in oklab, #818cf8 80%, white);
+  --color-brand-800: color-mix(in oklab, #818cf8 62%, white);
+  --color-brand-900: color-mix(in oklab, #818cf8 45%, white);
+  --color-teal-50: color-mix(in oklab, #14b8a6 16%, #111a2b);
+  --color-teal-100: color-mix(in oklab, #14b8a6 24%, #111a2b);
+  --color-teal-200: color-mix(in oklab, #14b8a6 40%, #111a2b);
+  --color-teal-600: #2dd4bf;
+  --color-teal-700: color-mix(in oklab, #2dd4bf 80%, white);
+  --color-teal-800: color-mix(in oklab, #2dd4bf 62%, white);
+  --color-teal-900: color-mix(in oklab, #2dd4bf 45%, white);
+  --color-rose-50: color-mix(in oklab, #f43f5e 16%, #111a2b);
+  --color-rose-100: color-mix(in oklab, #f43f5e 24%, #111a2b);
+  --color-rose-200: color-mix(in oklab, #f43f5e 40%, #111a2b);
+  --color-rose-600: #fb7185;
+  --color-rose-700: color-mix(in oklab, #fb7185 80%, white);
+  --color-rose-800: color-mix(in oklab, #fb7185 62%, white);
+  --color-rose-900: color-mix(in oklab, #fb7185 45%, white);
+  --color-orange-50: color-mix(in oklab, #f97316 16%, #111a2b);
+  --color-orange-100: color-mix(in oklab, #f97316 24%, #111a2b);
+  --color-orange-200: color-mix(in oklab, #f97316 40%, #111a2b);
+  --color-orange-600: #fb923c;
+  --color-orange-700: color-mix(in oklab, #fb923c 80%, white);
+  --color-orange-800: color-mix(in oklab, #fb923c 62%, white);
+  --color-orange-900: color-mix(in oklab, #fb923c 45%, white);
+  --color-fuchsia-50: color-mix(in oklab, #d946ef 16%, #111a2b);
+  --color-fuchsia-100: color-mix(in oklab, #d946ef 24%, #111a2b);
+  --color-fuchsia-200: color-mix(in oklab, #d946ef 40%, #111a2b);
+  --color-fuchsia-600: #e879f9;
+  --color-fuchsia-700: color-mix(in oklab, #e879f9 80%, white);
+  --color-fuchsia-800: color-mix(in oklab, #e879f9 62%, white);
+  --color-fuchsia-900: color-mix(in oklab, #e879f9 45%, white);
+
+  --chart-text: #f1f5f9;
+  --chart-muted: #98a4b8;
+  --chart-grid: #263147;
+  --chart-axis: #3a475c;
+  --chart-surface: #111a2b;
+  --chart-track: #1b3a63;
+  --chart-track-critical: #4a1f24;
+  --delta-up: #53c556;
+  --delta-down: #f87171;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --toast-bg: #1a2335;
+  --toast-fg: #f1f5f9;
+}
+
 @layer base {
-  /* Tailwind v4 mein default border dark hota hai, usse halka karte hain */
+  /* Tailwind v4's default border is dark; make it lighter */
   *, ::after, ::before, ::backdrop, ::file-selector-button {
-    border-color: #e2e8f0;
+    border-color: var(--color-slate-200);
   }
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
@@ -27,7 +210,8 @@
   .label { @apply text-sm font-medium text-slate-700; }
 
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none;
+    /* max-w-full: a w-auto select with long options never runs off a phone screen */
+    @apply w-full max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none;
   }
   .input-error { @apply border-red-500 focus:border-red-500 focus:ring-red-500/20; }
 
@@ -51,6 +235,21 @@
   .data-table { @apply w-full text-left text-sm; }
   .data-table thead { @apply bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase; }
   .data-table tbody tr { @apply transition-colors hover:bg-slate-50/70; }
+
+  /* Dark: solid buttons keep their real colour (their 600 / 700 shades are remapped to light text tones) */
+  .dark .btn-primary { background-color: #4f46e5; color: #fff; }
+  .dark .btn-primary:hover { background-color: #4338ca; }
+  .dark .btn-danger { background-color: #dc2626; color: #fff; }
+  .dark .btn-danger:hover { background-color: #b91c1c; }
+}
+
+@layer utilities {
+  /* Dark: "white" is the card surface now, so white text and solid fills are set back to the real colours */
+  .dark .text-white { color: #fff; }
+  .dark .bg-red-600 { background-color: #dc2626; }
+  .dark .bg-brand-600 { background-color: #4f46e5; }
+  .dark .bg-slate-900\/40,
+  .dark .bg-slate-900\/50 { background-color: rgb(2 6 23 / 0.7); }
 }
 
 @keyframes pop-in {

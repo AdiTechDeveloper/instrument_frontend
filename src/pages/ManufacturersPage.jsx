@@ -20,7 +20,7 @@ export default function ManufacturersPage() {
     const [sort, setSort] = useState('name')
     const [direction, setDirection] = useState('asc')
     const [page, setPage] = useState(1)
-    const [formModal, setFormModal] = useState(null)      // null = band, {} = naya, {manufacturer} = edit
+    const [formModal, setFormModal] = useState(null)      // null = closed, {} = new, {manufacturer} = edit
     const [deleteTarget, setDeleteTarget] = useState(null)
     const [deleteManufacturer, { isLoading: isDeleting }] = useDeleteManufacturerMutation()
 
@@ -30,7 +30,7 @@ export default function ManufacturersPage() {
             toast.success('Manufacturer deleted.')
             setDeleteTarget(null)
         } catch {
-            // Error ka toast interceptor de chuka hai (jaise 403/404)
+            // The interceptor has already shown the error toast (e.g. 403/404)
             setDeleteTarget(null)
         }
     }
@@ -42,20 +42,20 @@ export default function ManufacturersPage() {
         per_page: PER_PAGE,
         sort,
         direction,
-        search: debouncedSearch || undefined, // khaali ho to URL mein jaye hi nahi
+        search: debouncedSearch || undefined, // left out of the URL when empty
     })
 
     const rows = data?.data ?? []
     const meta = data?.meta
 
-    // Akhri page ki sab rows delete ho jayein to pichhle page par jao
-    // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+    // If every row on the last page is deleted, go to the previous page
+    // (adjusted in render, not in an effect)
     const lastPage = Math.max(1, meta?.last_page ?? 1)
     if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
     const handleSearch = (value) => {
         setSearch(value)
-        setPage(1) // naye search par pehle page se shuru
+        setPage(1) // a new search starts from page 1
     }
 
     const toggleSort = (field) => {

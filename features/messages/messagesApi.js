@@ -16,7 +16,7 @@ export const messagesApi = baseApi.injectEndpoints({
       query: (params) => ({ url: '/message-logs', params }),
       keepUnusedDataFor: 0,
     }),
-    // Topbar bell. Har minute dobara (pollingInterval component deta hai).
+    // Topbar bell. Again every minute (the component sets pollingInterval).
     getAlerts: build.query({
       query: () => ({ url: '/alerts' }),
       providesTags: ['Alert'],

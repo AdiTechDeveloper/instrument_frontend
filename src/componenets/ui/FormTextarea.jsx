@@ -28,7 +28,7 @@ export default function FormTextarea({ label, error, registration, maxLength, ro
         onChange={handleChange}
         ref={(el) => {
           registration.ref(el)
-          // Edit mein form pehle se bhara hota hai, to counter shuru se sahi dikhe
+          // When editing, the form is already filled, so the counter is right from the start
           if (el && count === 0 && el.value.length > 0) setCount(el.value.length)
         }}
         {...rest}

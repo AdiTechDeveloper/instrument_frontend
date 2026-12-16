@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Printer, Undo, Undo2 } from 'lucide-react'
+import { Printer, RefreshCw, Undo, Undo2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
@@ -12,6 +12,7 @@ import { formatDate, formatDateTime, money, openFile } from '../lib/download'
 import { useReverseUnitMutation } from '../../features/dispatch/dispatchApi'
 import DispatchFormModal from '../componenets/dispatch/DispatchFormModal'
 import Modal from '../componenets/ui/Modal'
+import RenewWarrantyModal from '../componenets/sales/RenewWarrantyModal'
 
 function Info({ label, children }) {
   return (
@@ -28,6 +29,7 @@ export default function UnitDetailPage() {
   const [printing, setPrinting] = useState(false)
   const [pickupOpen, setPickupOpen] = useState(false)
   const [reverseOpen, setReverseOpen] = useState(false)
+  const [renewing, setRenewing] = useState(false)
   const [reason, setReason] = useState('')
   const [reverseUnit, reverseState] = useReverseUnitMutation()
   const { data, isLoading, isError, refetch } = useGetUnitQuery(id)
@@ -38,7 +40,7 @@ export default function UnitDetailPage() {
     try {
       await openFile(`/units/${u.id}/label`)
     } catch {
-      // toast interceptor se
+      // toast from the interceptor
     } finally {
       setPrinting(false)
     }
@@ -68,7 +70,7 @@ export default function UnitDetailPage() {
     )
   }
 
-  // Customer ke paas wali machine ko repair ke liye uthana
+  // Pick up a machine the customer has, for repair
   const canPickup = can('dispatches.create') && ['sold', 'repaired_delivered'].includes(u.status.value) && u.holder?.type === 'hospital'
   const lastIsReversible = u.events[0] && u.events[0].from && !u.events[0].is_reversal
 
@@ -143,7 +145,12 @@ export default function UnitDetailPage() {
 
         <div className="space-y-4">
           <div className="card space-y-2 p-5">
-            <h2 className="font-semibold">Warranty</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Warranty</h2>
+              {u.warranty?.can_renew && (
+                <button onClick={() => setRenewing(true)} className="btn btn-secondary btn-sm"><RefreshCw size={13} /> Renew</button>
+              )}
+            </div>
             <WarrantyInfo warranty={u.warranty} />
           </div>
           <div className="card space-y-2 p-5">
@@ -166,6 +173,7 @@ export default function UnitDetailPage() {
       {u.movements.length > 0 && (
         <div className="card">
           <h2 className="border-b px-5 py-3 font-semibold">Movements</h2>
+          <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
@@ -192,6 +200,7 @@ export default function UnitDetailPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -228,6 +237,10 @@ export default function UnitDetailPage() {
           ))}
         </ol>
       </div>
+
+      {renewing && u.warranty && (
+        <RenewWarrantyModal w={u.warranty} title={`Renew · ${u.serial_no}`} onClose={() => setRenewing(false)} />
+      )}
     </div>
   )
 }

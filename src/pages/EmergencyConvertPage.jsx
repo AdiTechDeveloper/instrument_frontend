@@ -5,7 +5,7 @@ import { useConvertEmergencyMutation, useGetEmergencyQuery } from '../../feature
 import { useGetProductOptionsQuery } from '../../features/inventory/inventoryApi'
 import ConvertToSaleForm from '../componenets/sales/ConvertToSaleForm'
 
-// Emergency -> sale (hospital ne machine rakh li). Form: componenets/sales/ConvertToSaleForm.jsx
+// Emergency -> sale (the hospital kept the machine). Form: componenets/sales/ConvertToSaleForm.jsx
 export default function EmergencyConvertPage() {
   const { id } = useParams()
   const { can } = usePermission()

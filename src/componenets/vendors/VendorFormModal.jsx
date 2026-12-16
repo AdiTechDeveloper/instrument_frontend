@@ -13,7 +13,7 @@ import { applyServerErrors } from '../../lib/formErrors'
 import { useCreateVendorMutation, useUpdateVendorMutation } from '../../../features/vendors/vendorsApi'
 import { useGetGstStatesQuery } from '../../../features/gst/gstApi'
 
-// Indian mobile: 10 digits, 6/7/8/9 se shuru (+91 aage chalega). Backend bhi yahi check karta hai.
+// Indian mobile: 10 digits starting with 6/7/8/9 (+91 in front is fine). The backend checks the same.
 
 const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
@@ -22,7 +22,7 @@ const baseSchema = {
   is_active: z.boolean(),
 }
 
-// Vendor ko machine bhejte hain, isliye poori details zaroori (GSTIN aur address line 3 chhod kar).
+// Machines are sent to the vendor, so full details are required (except GSTIN and address line 3).
 const identitySchema = {
   name: requiredString('Real name', 150),
   contact_person: requiredString('Contact person', 120),
@@ -42,9 +42,9 @@ const identitySchema = {
 }
 
 /**
- * Naya vendor: saari details (bharne wala unhe jaanta hi hai).
- * Edit: asli details sirf vendors.view_identity wale ko dikhti hain (backend `identity_visible` bhejta hai).
- * Bina permission ke edit mein sirf alias aur active badal sakte hain; backend baaki fields ignore karta hai.
+ * New vendor: all details (the person entering them knows them anyway).
+ * Edit: the real details show only with vendors.view_identity (the backend sends `identity_visible`).
+ * Without it, edit can change only the alias and active; the backend ignores the other fields.
  */
 export default function VendorFormModal({ vendor, onClose }) {
   const isEdit = Boolean(vendor)

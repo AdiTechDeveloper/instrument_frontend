@@ -21,7 +21,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 const digits = (v, n) => v.replace(/\D/g, '').slice(0, n)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
-// Proforma par price hota hai, isliye demo banane ke liye prices.view chahiye (backend bhi 403 deta hai).
+// The proforma has prices, so creating a demo needs prices.view (the backend returns 403 too).
 export default function DemoCreatePage() {
   const { can } = usePermission()
   const { data: defaults, isLoading } = useGetDemoDefaultsQuery()
@@ -73,8 +73,13 @@ function DemoForm({ defaults }) {
 
   const days = Number(durationChoice === 'custom' ? customDays : durationChoice)
   const endDate = addDays(startDate, days)
-  const taxable = units.reduce((s, l) => s + (Number(l.unit_price) || 0), 0)
-  const tax = units.reduce((s, l) => s + Math.round((Number(l.unit_price) || 0) * gstOf(l.unit)) / 100, 0)
+  // Accessories: price x qty, each at its own GST rate
+  const accValue = (a) => (Number(a.unit_price) || 0) * (Number(a.qty) || 0)
+  const accGst = (a) => Number(products[String(a.product_id)]?.gst_rate ?? 0)
+  const taxable = units.reduce((s, l) => s + (Number(l.unit_price) || 0), 0) + accessories.reduce((s, a) => s + accValue(a), 0)
+  const tax =
+    units.reduce((s, l) => s + Math.round((Number(l.unit_price) || 0) * gstOf(l.unit)) / 100, 0) +
+    accessories.reduce((s, a) => s + Math.round(accValue(a) * accGst(a)) / 100, 0)
 
   const validate = () => {
     const e = {}
@@ -92,7 +97,7 @@ function DemoForm({ defaults }) {
     units.forEach((l, i) => {
       if (!isMoney(l.unit_price)) e[`units.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
     })
-    Object.assign(e, checkStockAccessories(accessories))
+    Object.assign(e, checkStockAccessories(accessories, 'accessories', true))
     return e
   }
 
@@ -113,7 +118,7 @@ function DemoForm({ defaults }) {
         overdue_repeat_days: Number(repeatDays),
         notes: notes.trim() || null,
         units: units.map((l) => ({ unit_id: l.unit.id, unit_price: l.unit_price })),
-        accessories: stockAccessoriesBody(accessories),
+        accessories: stockAccessoriesBody(accessories, true),
       }).unwrap()
       toast.success(`Demo saved. Proforma ${res.data.proforma?.number ?? ''} created.`)
       navigate(`/demos/${res.data.id}`)
@@ -251,7 +256,13 @@ function DemoForm({ defaults }) {
             disabled={units.length >= 50}
           />
           <div className="mt-5 border-t border-slate-100 pt-4">
-            <StockAccessoryPicker value={accessories} onChange={(v) => (setAccessories(v), setErrors({}))} errors={errors} />
+            <StockAccessoryPicker
+              value={accessories}
+              onChange={(v) => (setAccessories(v), setErrors({}))}
+              errors={errors}
+              withPrice
+              hint="Taken out of stock on save and put on the proforma; counted back when they return."
+            />
           </div>
         </div>
 

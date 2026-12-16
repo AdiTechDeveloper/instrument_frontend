@@ -28,12 +28,12 @@ const schema = z.object({
   is_active: z.boolean(),
 })
 
-// Edit ke waqt doctor ke hospitals ki ids nikalna.
-// Response mein hospitals objects ke roop mein ho (doctor.hospitals) ya seedha ids (doctor.hospital_ids), dono chalenge.
+// Hospital ids of the doctor being edited.
+// The response may have hospitals as objects (doctor.hospitals) or plain ids (doctor.hospital_ids); both work.
 const getHospitalIds = (doctor) =>
   (doctor?.hospitals?.map((h) => h.id) ?? doctor?.hospital_ids ?? []).map(Number)
 
-// Bahar wala component: hospitals ki list aane tak ruka rehta hai
+// Outer component: waits until the hospital list has loaded
 export default function DoctorFormModal({ doctor, onClose }) {
   const isEdit = Boolean(doctor)
   const { data, isLoading, isError } = useGetHospitalOptionsQuery()

@@ -11,7 +11,7 @@ export const productsApi = baseApi.injectEndpoints({
       providesTags: (result) => [
         ...(result?.data ?? []).map(({ id }) => ({ type: 'Product', id })),
         LIST,
-        // Manufacturer/category/subcategory ka naam badle to list bhi refresh ho
+        // Refresh the list too when a manufacturer / category / subcategory is renamed
         { type: 'Manufacturer', id: 'LIST' },
         { type: 'Category', id: 'LIST' },
         { type: 'Subcategory', id: 'LIST' },

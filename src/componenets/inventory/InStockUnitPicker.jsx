@@ -7,11 +7,11 @@ import CameraScanner from './CameraScanner'
 import { useGetUnitsQuery, useLazyGetUnitsQuery } from '../../../features/inventory/inventoryApi'
 
 /**
- * Units ki search + "Add" list. Default: hamari (own) "In stock" units (sale, demo, emergency, standby).
- * query se dusre units bhi: jaise vendor repair ke liye { scope: 'all', status: 'under_repair,in_stock' }.
- * selectedIds: jo pehle se chuni hain (list mein nahi dikhengi). onAdd(unit) poora unit object deta hai.
- * Barcode: QR label USB scanner se scan karo (wo serial type karke Enter dabata hai) ya "Scan with camera";
- * serial (hamara ya manufacturer ka) exact mile to unit seedha add ho jaati hai.
+ * Unit search + "Add" list. Default: our own "In stock" units (sale, demo, emergency, standby).
+ * query for other units: e.g. { scope: 'all', status: 'under_repair,in_stock' } for a vendor repair.
+ * selectedIds: units already chosen (not listed). onAdd(unit) gets the whole unit object.
+ * Barcode: scan the QR label with a USB scanner (it types the serial and presses Enter) or "Scan with camera";
+ * an exact serial match (ours or the manufacturer's) adds the unit straight away.
  */
 export default function InStockUnitPicker({
   selectedIds = [],
@@ -32,7 +32,7 @@ export default function InStockUnitPicker({
   const [findUnits, { isFetching: scanning }] = useLazyGetUnitsQuery()
   const [cameraOn, setCameraOn] = useState(false)
 
-  // Scan / Enter: exact serial wali unit dhoondh kar add karo
+  // Scan / Enter: find the unit with exactly this serial and add it
   const addByCode = async (raw) => {
     const code = raw.trim()
     if (!code || disabled) return
@@ -52,7 +52,7 @@ export default function InStockUnitPicker({
       }
       setSearch('')
     } catch {
-      /* error toast interceptor deta hai */
+      /* the interceptor shows the error toast */
     }
   }
 
@@ -63,7 +63,7 @@ export default function InStockUnitPicker({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => {
-            // USB scanner serial ke baad Enter bhejta hai: form submit nahi, unit add
+            // A USB scanner sends Enter after the serial: add the unit, do not submit the form
             if (e.key === 'Enter') {
               e.preventDefault()
               addByCode(search)

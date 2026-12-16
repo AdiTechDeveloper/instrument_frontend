@@ -3,14 +3,28 @@ import { Plus, X } from 'lucide-react'
 
 import { useGetBatchStocksQuery } from '../../../features/inventory/inventoryApi'
 
+// Digits and one dot only, up to 2 decimals
+const priceInput = (v) => {
+  const [whole, dec] = v.replace(/[^\d.]/g, '').split('.')
+  return dec === undefined ? whole.slice(0, 8) : `${whole.slice(0, 8)}.${dec.slice(0, 2)}`
+}
+
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 /**
- * Hamare stock ki bina-serial accessories (pedal, cable, lens...) qty ke saath, demo / standby / emergency ke liye.
- * Save par stock se nikalti hain; wapas aane par office "Count accessories back" se ginta hai.
- * value: [{ key, product_id, qty }]. errors: server / form errors, keys `${field}.${i}.product_id|qty`.
+ * Accessories from our stock without serials (pedal, cable, lens...) with qty, for a demo / standby / emergency.
+ * They leave stock on save; when they come back the office counts them with "Count accessories back".
+ * value: [{ key, product_id, qty, unit_price? }]. errors: server / form errors, keys `${field}.${i}.product_id|qty|unit_price`.
+ * withPrice: price per piece (before GST) for the demo proforma.
  */
-export default function StockAccessoryPicker({ value, onChange, errors = {}, field = 'accessories', hint = 'Taken out of stock on save; counted back when they return.' }) {
+export default function StockAccessoryPicker({
+  value,
+  onChange,
+  errors = {},
+  field = 'accessories',
+  hint = 'Taken out of stock on save; counted back when they return.',
+  withPrice = false,
+}) {
   const { data } = useGetBatchStocksQuery({ per_page: 100 })
   const stock = useMemo(
     () => (data?.data ?? []).filter((s) => s.product.is_active).map((s) => ({ ...s, id: String(s.product.id) })),
@@ -28,7 +42,7 @@ export default function StockAccessoryPicker({ value, onChange, errors = {}, fie
         const onHand = stock.find((s) => s.id === String(a.product_id))?.qty_on_hand
         return (
           <div key={a.key} className="grid grid-cols-12 items-start gap-2">
-            <div className="col-span-7">
+            <div className={withPrice ? 'col-span-12 sm:col-span-5' : 'col-span-7'}>
               <select
                 value={a.product_id}
                 onChange={(e) => patch(i, { product_id: e.target.value })}
@@ -43,7 +57,7 @@ export default function StockAccessoryPicker({ value, onChange, errors = {}, fie
               </select>
               <Err msg={errors[`${field}.${i}.product_id`]} />
             </div>
-            <div className="col-span-3">
+            <div className={withPrice ? 'col-span-4 sm:col-span-2' : 'col-span-3'}>
               <input
                 inputMode="numeric"
                 value={a.qty}
@@ -54,6 +68,20 @@ export default function StockAccessoryPicker({ value, onChange, errors = {}, fie
               {onHand !== undefined && <p className="mt-1 text-xs text-slate-500">{onHand} in stock</p>}
               <Err msg={errors[`${field}.${i}.qty`]} />
             </div>
+            {withPrice && (
+              <div className="col-span-6 sm:col-span-3">
+                <input
+                  inputMode="decimal"
+                  value={a.unit_price ?? ''}
+                  placeholder="₹ per piece"
+                  aria-label="Proforma price per piece, before GST"
+                  onChange={(e) => patch(i, { unit_price: priceInput(e.target.value) })}
+                  className={`input ${errors[`${field}.${i}.unit_price`] ? 'input-error' : ''}`}
+                />
+                <p className="mt-1 text-xs text-slate-500">Price / piece, before GST</p>
+                <Err msg={errors[`${field}.${i}.unit_price`]} />
+              </div>
+            )}
             <div className="col-span-2">
               <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className="btn btn-secondary btn-sm" aria-label="Remove accessory">
                 <X size={14} />
@@ -64,7 +92,7 @@ export default function StockAccessoryPicker({ value, onChange, errors = {}, fie
       })}
       <button
         type="button"
-        onClick={() => onChange([...value, { key: crypto.randomUUID(), product_id: '', qty: '1' }])}
+        onClick={() => onChange([...value, { key: crypto.randomUUID(), product_id: '', qty: '1', ...(withPrice ? { unit_price: '' } : {}) }])}
         disabled={value.length >= 30 || stock.length === 0}
         className="btn btn-secondary btn-sm"
       >

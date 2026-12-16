@@ -4,6 +4,7 @@ import GuestRoute from "./GuestsRoutes";
 import AppLayout from "../componenets/layout/AppLayout";
 import LoginPage from "../pages/LoginPage";
 import DashboardPage from "../pages/Dashboard";
+import AiChatPage from "../pages/AiChatPage";
 import ProfilePage from "../pages/ProfilePage";
 import ChangePasswordPage from "../pages/ChangePasswordPage";
 import RequirePermission from "./RequirePermission";
@@ -31,6 +32,7 @@ import MovementPage from "../pages/MovementPage";
 import MyJobsPage from "../pages/MyJobsPage";
 import ScanPage from "../pages/ScanPage";
 import SalesPage from "../pages/SalesPage";
+import AmcPage from "../pages/AmcPage";
 import SaleCreatePage from "../pages/SaleCreatePage";
 import SaleDetailPage from "../pages/SaleDetailPage";
 import DemosPage from "../pages/DemosPage";
@@ -54,7 +56,7 @@ import ReportsPage from "../pages/ReportsPage";
 import NotFoundPage from "../pages/NotFoundPage";
 import { RouteError } from "../componenets/layout/ErrorBoundary";
 
-// Chhota helper: permission check ke saath route
+// Small helper: a route with a permission check
 const guarded = (path, permission, element) => ({
   path,
   element: <RequirePermission permission={permission}>{element}</RequirePermission>,
@@ -69,7 +71,7 @@ export const router = createBrowserRouter([
     ],
   },
 
-  // Public: GuestRoute ke bahar, taaki email ka link hamesha khule
+  // Public: outside GuestRoute, so the email link always opens
   { path: "/reset-password", element: <ResetPasswordPage /> },
   {
     element: <ProtectedRoutes />,
@@ -79,7 +81,10 @@ export const router = createBrowserRouter([
         errorElement: <RouteError />,
         children: [
           { path: "/", element: <DashboardPage /> },
-          // Ye placeholders hain, asli pages aage ke steps mein banenge
+          // AI assistant (Gemini): super admin only
+          { path: "/ai", element: <RequirePermission superAdmin><AiChatPage /></RequirePermission> },
+          { path: "/ai/:id", element: <RequirePermission superAdmin><AiChatPage /></RequirePermission> },
+          // These are placeholders; the real pages come in later steps
           {
             path: "/manufacturers",
             element: (
@@ -140,25 +145,26 @@ export const router = createBrowserRouter([
           guarded("/purchases", "purchases.view", <PurchasesPage />),
           guarded("/purchases/new", "purchases.create", <PurchaseCreatePage />),
           guarded("/purchases/:id", "purchases.view", <PurchaseDetailPage />),
-          // Stock page ke andar har tab apni permission khud check karta hai
+          // Inside the Stock page each tab checks its own permission
           guarded("/stock", ["units.view", "stock.view"], <StockPage />),
           guarded("/units/:id", "units.view", <UnitDetailPage />),
           guarded("/repairs", "repairs.view", <RepairsPage />),
           guarded("/repairs/new", "repairs.create", <RepairInPage />),
           guarded("/repairs/:id", "repairs.view", <RepairDetailPage />),
 
-          // Dispatch, OTP, scan (M5). My jobs: koi bhi signed-in user (jinhe kaam assign ho)
+          // Dispatch, OTP, scan (M5). My jobs: any signed-in user (who has work assigned)
           { path: "/my-jobs", element: <MyJobsPage /> },
           guarded("/scan", "units.scan", <ScanPage />),
           guarded("/dispatches", "dispatches.view", <DispatchesPage />),
           guarded("/movements/:id", "dispatches.view", <MovementPage />),
 
-          // Sales + invoices (M6). Sale banane ke liye prices.view bhi chahiye (page khud check karta hai)
+          // Sales + invoices (M6). Creating a sale also needs prices.view (the page checks it)
           guarded("/sales", "sales.view", <SalesPage />),
           guarded("/sales/new", "sales.create", <SaleCreatePage />),
           guarded("/sales/:id", "sales.view", <SaleDetailPage />),
+          guarded("/amc", "sales.view", <AmcPage />),
 
-          // Demos (M7). New demo / convert pages khud prices.view check karte hain
+          // Demos (M7). The new demo / convert pages check prices.view themselves
           guarded("/demos", "demos.view", <DemosPage />),
           guarded("/demos/new", "demos.create", <DemoCreatePage />),
           guarded("/demos/:id", "demos.view", <DemoDetailPage />),
@@ -204,7 +210,7 @@ export const router = createBrowserRouter([
           { path: "/profile", element: <ProfilePage /> },
           { path: "/change-password", element: <ChangePasswordPage /> },
 
-          // Koi bhi galat URL (signed in): 404 page
+          // Any wrong URL (signed in): 404 page
           { path: "*", element: <NotFoundPage /> },
         ],
       },

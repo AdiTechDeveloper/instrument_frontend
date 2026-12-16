@@ -6,9 +6,10 @@ import { useGetProductOptionsQuery } from '../../features/inventory/inventoryApi
 import ConvertToSaleForm from '../componenets/sales/ConvertToSaleForm'
 
 /**
- * Standby case: customer ki machine (A) repair nahi ho sakti, customer hamari standby unit(s) hamesha ke liye rakh leta hai.
- * Normal sale bill (tax invoice, price 0 bhi chalega, warranty / AMC sale jaisa). A hamari ho jaati hai (under repair hi rehti hai).
- * Form: componenets/sales/ConvertToSaleForm.jsx (out_units ko items jaisa bana ke).
+ * Standby case: the customer's machine (A) cannot be repaired and the customer keeps our standby unit(s) for good.
+ * A normal sale bill (tax invoice, price 0 by default, can be changed). If we sold A, its warranty / AMC is copied;
+ * if not, enter the warranty / AMC, counted from the standby day. A becomes ours (it stays under repair).
+ * Form: componenets/sales/ConvertToSaleForm.jsx (with out_units shaped like items).
  */
 export default function StandbyKeepPage() {
   const { id } = useParams()
@@ -34,9 +35,7 @@ export default function StandbyKeepPage() {
   }
 
   const a = c.customer_unit
-  // A apne paas se kharidi thi: purane bill ka price prefill (badal sakte ho)
-  const oldPrice = a?.original_sale?.unit_price ?? ''
-  // Form "items" maangta hai: out_units ko usi shape mein
+  // The form expects "items": out_units in that shape
   const source = {
     id: c.id,
     hospital: c.hospital,
@@ -46,7 +45,8 @@ export default function StandbyKeepPage() {
       outcome: 'out',
       unit: { id: u.id, serial_no: u.serial_no, status: u.status },
       product: { id: u.product_id, name: u.product },
-      unit_price: c.out_units.length === 1 ? oldPrice : '',
+      // The bill is for 0 (a machine for a machine); can be changed
+      unit_price: '0',
       keep_warranty: u.keep_warranty,
     })),
     accessories: (c.out_accessories ?? [])
@@ -66,10 +66,10 @@ export default function StandbyKeepPage() {
       backLabel={`Standby case #${c.id}`}
       title="Customer keeps the standby unit"
       intro={
-        `Their machine ${a?.serial_no ?? ''} could not be repaired. The ticked standby units are sold to them now (tax invoice; the price can be 0 if agreed). ` +
-        (a?.in_warranty
-          ? 'Their machine is still in warranty, so the new unit gets the same warranty and AMC dates (from the original sale). '
-          : 'Their machine is out of warranty, so the new warranty counts from the day the standby unit went to them. ') +
+        `Their machine ${a?.serial_no ?? ''} could not be repaired. The ticked standby units are sold to them now (tax invoice; the price is 0 by default, change it if agreed). ` +
+        (a?.sold_by_us
+          ? 'We sold their machine, so the new unit gets the same warranty and AMC it had (same dates, from the original sale). '
+          : 'We did not sell their machine, so enter the warranty and AMC; they count from the day the standby unit went to them. ') +
         (sale ? `The bill notes refer to the original invoice ${sale.invoice_no ?? ''}${sale.invoice_date ? ` dated ${sale.invoice_date}` : ''}. ` : '') +
         `Their machine becomes ours and stays "${a?.status?.label ?? 'Under repair'}" for scrap or repair later; its repair job is closed. Units not ticked stay out and are picked up as usual.`
       }

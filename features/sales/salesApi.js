@@ -1,6 +1,6 @@
 import { baseApi } from '../api/baseApi'
 
-// M6: sales + tax invoice. Sale banne / cancel hone par units, accessories stock aur movement sab badalte hain.
+// M6: sales + tax invoices. Creating / cancelling a sale changes units, accessory stock and movements.
 const SALES = { type: 'Sale', id: 'LIST' }
 const AFTER_CHANGE = [
   SALES,

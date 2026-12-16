@@ -1,7 +1,7 @@
 import { api } from "./axios"
 
 
-// RTK Query ko batata hai ki request axios se bhejni hai
+// Tells RTK Query to send requests with axios
 export const axiosBaseQuery =
   () =>
   async ({ url, method = 'get', data, params }) => {

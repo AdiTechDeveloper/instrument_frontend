@@ -10,7 +10,7 @@ export const subcategoriesApi = baseApi.injectEndpoints({
             providesTags: (result) => [
                 ...(result?.data ?? []).map(({ id }) => ({ type: 'Subcategory', id })),
                 LIST,
-                // Category ka naam badle to ye list bhi refresh ho (table mein category ka naam dikhta hai)
+                // Refresh this list too when a category is renamed (the table shows the category name)
                 { type: 'Category', id: 'LIST' },
             ],
         }),

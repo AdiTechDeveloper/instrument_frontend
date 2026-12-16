@@ -1,4 +1,4 @@
-// Unit status ka rang. Value backend ke UnitStatus enum se aati hai.
+// Unit status colours. The value comes from the backend's UnitStatus enum.
 const COLORS = {
   in_stock: 'bg-emerald-50 text-emerald-700',
   reserved: 'bg-amber-50 text-amber-700',

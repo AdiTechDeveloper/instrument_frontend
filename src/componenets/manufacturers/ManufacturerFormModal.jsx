@@ -21,8 +21,8 @@ import {
 } from '../../../features/manufacturers/manufacturersApi'
 import { useGetCountriesQuery } from '../../../features/gst/gstApi'
 
-// Short code ab app khud naam se banati hai (jaise Oculus -> OCUL) aur woh kabhi nahi badalta,
-// kyunki har machine ka serial usi se shuru hota hai. Currency ab nahi poochte.
+// The app now makes the short code from the name (e.g. Oculus -> OCUL) and it never changes,
+// because every machine serial starts with it. Currency is no longer asked.
 const schema = z.object({
   name: requiredString('Name', 150),
   country: z.string().min(1, 'Choose the country'),
@@ -71,7 +71,7 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
       }
       onClose()
     } catch (err) {
-      // 422 ke field errors form mein. Baaki errors ka toast axios interceptor de chuka hai.
+      // 422 field errors go into the form. The axios interceptor has already toasted the others.
       applyServerErrors(err?.data, setError)
     }
   }
@@ -87,7 +87,7 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
             error={errors.country}
             options={[
               { value: '', label: countries ? 'Choose country' : 'Loading...' },
-              // Purana naam list mein na ho (jaise pehle typed "USA"), tab bhi dikhe taaki edit mein chuna ja sake
+              // An old name not in the list (e.g. a typed "USA") still shows, so it can be chosen when editing
               ...(manufacturer?.country && !(countries?.data ?? []).some((c) => c.value === manufacturer.country)
                 ? [{ value: manufacturer.country, label: manufacturer.country }]
                 : []),

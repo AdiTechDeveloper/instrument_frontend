@@ -18,7 +18,7 @@ import {
   useUpdateUserMutation,
 } from '../../../features/users/usersApi'
 
-// Create mein password zaroori, edit mein khaali = purana password rahega (null jayega)
+// Password required on create; on edit, empty = keep the old password (sent as null)
 const buildSchema = (isEdit) =>
   z.object({
     name: nameField('Name', 150),
@@ -38,7 +38,7 @@ const buildSchema = (isEdit) =>
     extra_permissions: z.array(z.string()),
   })
 
-// Bahar wala component: roles aur permissions ki list aane tak ruka rehta hai
+// Outer component: waits until the role and permission lists have loaded
 export default function UserFormModal({ user, onClose }) {
   const isEdit = Boolean(user)
   const { data, isLoading, isError } = useGetAccessOptionsQuery()
@@ -79,7 +79,7 @@ function UserForm({ user, access, onClose }) {
       phone: phoneDigits(user?.phone),
       password: '',
       is_active: user?.is_active ?? true,
-      role: user?.role ?? 'staff', // naye user ko kam access wala role pehle se
+      role: user?.role ?? 'staff', // a new user starts with the low-access role
       extra_permissions: user?.extra_permissions ?? [],
     },
   })
@@ -91,7 +91,7 @@ function UserForm({ user, access, onClose }) {
     [access.roles, role]
   )
 
-  // Jis role mein aapse zyada permissions hon, wo option disabled
+  // A role with more permissions than yours is disabled
   const roleOptions = access.roles.map((r) => ({
     value: r.name,
     label: r.name.charAt(0).toUpperCase() + r.name.slice(1),
@@ -101,7 +101,7 @@ function UserForm({ user, access, onClose }) {
   const onSubmit = async (values) => {
     const payload = {
       ...values,
-      // Jo permission role mein pehle se hai use extra mein mat bhejo
+      // Do not send as extra a permission the role already has
       extra_permissions: values.extra_permissions.filter((p) => !rolePermissions.has(p)),
     }
 
@@ -117,7 +117,7 @@ function UserForm({ user, access, onClose }) {
     } catch (err) {
       applyServerErrors(err?.data, setError)
 
-      // extra_permissions.0 jaise errors kisi ek field ke neeche nahi dikhte, to toast
+      // Errors such as extra_permissions.0 do not show under one field, so toast them
       const keys = Object.keys(err?.data?.errors ?? {}).filter((k) => k.startsWith('extra_permissions'))
       if (keys.length) toast.error(err.data.errors[keys[0]][0])
     }
@@ -168,7 +168,7 @@ function UserForm({ user, access, onClose }) {
         <div>
           <p className="label mb-1">Extra permissions</p>
           <p className="mb-2 text-xs text-slate-500">
-            Grey tick wali permissions role mein pehle se hain. Role ke upar jo chahiye wahi tick karo.
+            Permissions with a grey tick come with the role. Tick only what is needed on top of the role.
           </p>
           <Controller
             name="extra_permissions"

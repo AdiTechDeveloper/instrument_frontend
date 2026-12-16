@@ -6,7 +6,7 @@ export const vendorsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getVendors: build.query({
       // params: { page, per_page, sort, direction, search, is_active }
-      // vendors.view_identity na ho to response mein sirf alias_name aata hai
+      // Without vendors.view_identity the response has only alias_name
       query: (params) => ({ url: '/vendors', params }),
       providesTags: (result) => [
         ...(result?.data ?? []).map(({ id }) => ({ type: 'Vendor', id })),
@@ -14,7 +14,7 @@ export const vendorsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    // Dropdown: label hamesha alias hota hai (repair-out form mein kaam aayega)
+    // Dropdown: the label is always the alias (used in the repair-out form)
     getVendorOptions: build.query({
       query: () => ({ url: '/vendors/options' }),
       providesTags: [LIST],

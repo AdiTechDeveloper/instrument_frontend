@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Camera, CameraOff, ScanLine, Undo } from 'lucide-react'
 import { Html5Qrcode } from 'html5-qrcode'
 import toast from 'react-hot-toast'
@@ -23,7 +23,7 @@ function Row({ label, children }) {
   )
 }
 
-// Status ke hisaab se "yeh unit kahan aur kyun hai" ka box
+// Box saying where this unit is and why, by its status
 function ContextBox({ data }) {
   const { unit, movement: m, sale, pending_pickup: pickup } = data
   const { can } = usePermission()
@@ -33,7 +33,7 @@ function ContextBox({ data }) {
       {m && (
         <>
           <Row label="On">
-            {/* Staff ke paas movement page nahi khulta, unhe sirf naam dikhao */}
+            {/* Staff cannot open the movement page, so show them only the name */}
             {can('dispatches.view') ? (
               <Link to={`/movements/${m.id}`} className="link-action">{m.type.label} #{m.id}</Link>
             ) : (
@@ -85,7 +85,7 @@ export default function ScanPage() {
       setResult(res.data)
       setQuery('')
     } catch {
-      setResult(null) // 404 ka toast interceptor deta hai
+      setResult(null) // the interceptor toasts the 404
     }
     inputRef.current?.focus()
   }
@@ -99,14 +99,14 @@ export default function ScanPage() {
         await s.stop()
         s.clear()
       } catch {
-        /* pehle se band */
+        /* already stopped */
       }
     }
   }
 
   const startCamera = async () => {
     setCameraOn(true)
-    // div render hone ke baad shuru karo
+    // Start after the div has rendered
     setTimeout(async () => {
       try {
         const scanner = new Html5Qrcode(READER_ID)
@@ -127,7 +127,18 @@ export default function ScanPage() {
     }, 0)
   }
 
-  // Page chhodne par camera band
+  // Coming from the topbar search (/scan?q=SERIAL): look it up straight away
+  const [searchParams] = useSearchParams()
+  const urlQ = searchParams.get('q')
+  useEffect(() => {
+    if (!urlQ) return
+    lookup(urlQ)
+      .unwrap()
+      .then((res) => setResult(res.data))
+      .catch(() => {}) // the interceptor toasts the 404
+  }, [urlQ, lookup])
+
+  // Stop the camera when leaving the page
   useEffect(() => () => {
     scannerRef.current?.stop().catch(() => {})
   }, [])
@@ -163,6 +174,8 @@ export default function ScanPage() {
 
   const u = result?.unit
   const needsNote = result?.actions?.some((a) => a.key === 'check')
+  // Office: the customer / courier brought the machine to the office = "Received at office" (collect + receive together)
+  const canReceive = result?.actions?.some((a) => a.key === 'receive')
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
@@ -227,13 +240,19 @@ export default function ScanPage() {
                 placeholder={needsNote ? 'Return check note (required for repair: what is wrong?)' : 'Note (optional)'}
                 className="input"
               />
+              {canReceive && (
+                <p className="text-xs text-slate-500">
+                  Machine is here at the office (the customer sent it, or the courier delivered our pickup)? Tap <b>Received at office</b>, then do the
+                  return check. Use <b>Collected (on the way)</b> only if it was picked up and has not reached the office yet.
+                </p>
+              )}
               <div className="grid gap-2 sm:grid-cols-2">
                 {result.actions.map((a) => (
                   <button
                     key={a.key + (a.to ?? '')}
                     onClick={() => doAction(a)}
                     disabled={actionState.isLoading}
-                    className={`btn ${a.to === 'under_repair' ? 'btn-secondary' : 'btn-primary'} py-3`}
+                    className={`btn ${a.to === 'under_repair' || (a.key === 'collect' && canReceive) ? 'btn-secondary' : 'btn-primary'} py-3`}
                   >
                     {a.label}
                   </button>

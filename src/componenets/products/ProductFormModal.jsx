@@ -25,7 +25,7 @@ const gstFilter = numberRange({ max: 100, decimals: 2 })
 const warrantyFilter = numberRange({ max: 120 })
 const packSizeFilter = numberRange({ max: 100000 })
 
-// Input se sab kuch string aata hai. Backend ko numbers chahiye, isliye transform.
+// Inputs give strings. The backend needs numbers, hence the transform.
 const schema = z
     .object({
         manufacturer_id: z.string().min(1, 'Manufacturer is required').transform(Number),
@@ -62,7 +62,7 @@ const schema = z
         description: optionalString('Description', 1000),
         is_active: z.boolean(),
     })
-    // Batch product ke liye pack_size zaroori hai
+    // pack_size is required for a batch product
     .superRefine((v, ctx) => {
         if (v.type === 'batch' && (!/^\d+$/.test(v.pack_size) || Number(v.pack_size) < 1 || Number(v.pack_size) > 100000)) {
             ctx.addIssue({
@@ -72,14 +72,14 @@ const schema = z
             })
         }
     })
-    // Serialized ho to pack_size null aur tracks_expiry false jayega
+    // Serialized: pack_size goes as null and tracks_expiry as false
     .transform((v) => ({
         ...v,
         pack_size: v.type === 'batch' ? Number(v.pack_size) : null,
         tracks_expiry: v.type === 'batch' ? v.tracks_expiry : false,
     }))
 
-// Bahar wala component: manufacturer aur category ki list aane tak ruka rehta hai
+// Outer component: waits until the manufacturer and category lists have loaded
 export default function ProductFormModal({ product, onClose }) {
     const isEdit = Boolean(product)
     const manufacturers = useGetManufacturerOptionsQuery()
@@ -127,7 +127,7 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
     } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
-            // Relations object (product.manufacturer.id) ya seedha id (product.manufacturer_id), dono chalenge
+            // Relation object (product.manufacturer.id) or plain id (product.manufacturer_id); both work
             manufacturer_id: String(product?.manufacturer?.id ?? product?.manufacturer_id ?? ''),
             category_id: String(product?.category?.id ?? product?.category_id ?? ''),
             subcategory_id: String(product?.subcategory?.id ?? product?.subcategory_id ?? ''),
@@ -147,13 +147,13 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
     const categoryId = useWatch({ control, name: 'category_id' })
     const type = useWatch({ control, name: 'type' })
 
-    // Chuni hui category ki subcategories (category khaali ho to call nahi jayegi)
+    // Subcategories of the chosen category (no call when no category is chosen)
     const { currentData: subData } = useGetSubcategoryOptionsQuery(
         { category_id: categoryId },
         { skip: !categoryId }
     )
 
-    // Category badle to subcategory reset
+    // Category changed: reset the subcategory
     const categoryReg = register('category_id')
     const categoryRegistration = {
         ...categoryReg,
@@ -202,8 +202,8 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
                         options={[{ value: '', label: 'Select category' }, ...categoryOptions]}
                     />
 
-                    {/* key badalne par select dobara bante hain, isse edit mein purani subcategory
-              options aane ke baad bhi sahi select dikhti hai */}
+                    {/* Changing the key rebuilds the selects, so when editing the old subcategory
+              still shows correctly after its options load */}
                     <FormSelect
                         key={`sub-${categoryId}-${subData ? 'ready' : 'wait'}`}
                         label="Subcategory (optional)"

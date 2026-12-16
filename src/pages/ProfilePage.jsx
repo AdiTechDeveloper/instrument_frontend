@@ -1,22 +1,118 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Camera, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { updateProfile } from '../../features/auth/authSlice'
+import { saveAvatar, updateProfile } from '../../features/auth/authSlice'
+import Avatar from '../componenets/ui/Avatar'
 import FormField from '../componenets/ui/FormField'
 import { emailField, mobileField, nameField } from '../lib/validators'
 import { phoneDigits } from '../lib/inputFilters'
 
 
-// Backend ke rules: name 2-120, email max 150, phone optional max 30
+// Backend rules: name 2-120, email max 150, phone optional max 30
 const schema = z.object({
     name: nameField('Name', 120).min(2, 'Name must be at least 2 characters'),
     email: emailField(150),
     phone: mobileField(),
 })
+
+// A phone photo is 3-8 MB: make a 400x400 (centre square) JPEG in the browser before sending.
+const AVATAR_PX = 400
+function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file)
+        const img = new Image()
+        img.onload = () => {
+            const side = Math.min(img.naturalWidth, img.naturalHeight)
+            const out = Math.min(AVATAR_PX, side)
+            const canvas = document.createElement('canvas')
+            canvas.width = out
+            canvas.height = out
+            const ctx = canvas.getContext('2d')
+            ctx.fillStyle = '#fff'
+            ctx.fillRect(0, 0, out, out)
+            ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out)
+            URL.revokeObjectURL(url)
+            canvas.toBlob(
+                (blob) => (blob ? resolve(new File([blob], 'avatar.jpg', { type: 'image/jpeg' })) : reject(new Error('empty'))),
+                'image/jpeg',
+                0.88
+            )
+        }
+        img.onerror = () => {
+            URL.revokeObjectURL(url)
+            reject(new Error('not an image'))
+        }
+        img.src = url
+    })
+}
+
+function PhotoCard({ user }) {
+    const dispatch = useDispatch()
+    const fileRef = useRef(null)
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState('')
+
+    const pick = async (e) => {
+        const file = e.target.files?.[0]
+        e.target.value = ''
+        if (!file) return
+        setError('')
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            setError('Choose a JPG, PNG or WebP photo.')
+            return
+        }
+        setBusy(true)
+        try {
+            const small = await shrinkImage(file)
+            await dispatch(saveAvatar(small)).unwrap()
+            toast.success('Profile photo updated.')
+        } catch (err) {
+            setError(err?.errors?.avatar?.[0] ?? err?.message ?? 'Could not upload the photo.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const remove = async () => {
+        setBusy(true)
+        setError('')
+        try {
+            await dispatch(saveAvatar(null)).unwrap()
+            toast.success('Profile photo removed.')
+        } catch {
+            setError('Could not remove the photo.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    return (
+        <div className="card flex flex-wrap items-center gap-4 p-6">
+            <Avatar user={user} size="lg" />
+            <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-sm font-medium text-slate-900">Profile photo</p>
+                <p className="text-xs text-slate-500">JPG, PNG or WebP. It is cut to a square and shown in the top bar.</p>
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="btn btn-secondary btn-sm">
+                        <Camera size={14} /> {busy ? 'Saving...' : user.avatar_url ? 'Change photo' : 'Upload photo'}
+                    </button>
+                    {user.avatar_url && (
+                        <button type="button" onClick={remove} disabled={busy} className="btn btn-secondary btn-sm text-red-600">
+                            <Trash2 size={14} /> Remove
+                        </button>
+                    )}
+                </div>
+                {error && <p className="text-xs text-red-600">{error}</p>}
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} className="hidden" />
+            </div>
+        </div>
+    )
+}
 
 export default function ProfilePage() {
     const dispatch = useDispatch()
@@ -42,13 +138,13 @@ export default function ProfilePage() {
         setSuccess('')
         try {
             await dispatch(
-                updateProfile({ ...values, phone: values.phone || null })  // khaali phone = null
+                updateProfile({ ...values, phone: values.phone || null })  // empty phone = null
             ).unwrap()
-            // Kaam ho gaya: dashboard par wapas
+            // Done: back to the dashboard
             toast.success('Profile updated.')
             navigate('/', { replace: true })
         } catch (payload) {
-            // Laravel ke field-wise errors form mein daalo
+            // Put Laravel's field errors into the form
             const serverErrors = payload?.errors
             if (serverErrors) {
                 Object.entries(serverErrors).forEach(([field, messages], i) => {
@@ -63,6 +159,10 @@ export default function ProfilePage() {
     return (
         <div className="max-w-lg">
             <h1 className="mb-4 page-title">Edit profile</h1>
+
+            <div className="mb-4">
+                <PhotoCard user={user} />
+            </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
                 {success && (

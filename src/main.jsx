@@ -23,7 +23,7 @@ createRoot(document.getElementById('root')).render(
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
- <Toaster position="top-right" />
+ <Toaster position="top-right" toastOptions={{ style: { background: 'var(--toast-bg)', color: 'var(--toast-fg)' } }} />
   </Provider>
 
 )

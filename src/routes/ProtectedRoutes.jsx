@@ -7,7 +7,7 @@ export const ProtectedRoutes = () => {
 
   if (!user) return <Navigate to="/login" replace />
 
-  // Admin ne password diya hai: jab tak user apna password na rakhe, har page change-password par
+  // An admin set the password: every page goes to change-password until the user sets their own
   if (user.must_change_password && pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />
   }

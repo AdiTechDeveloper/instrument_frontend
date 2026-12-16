@@ -14,9 +14,9 @@ const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 /**
- * Naya standby case: hamesha customer machine A ke repair job se (customer ki machine repair job se hi hamare paas
- * aati hai, isliye "serial se" wala raasta nahi). Koi bhi khula repair job jiska case nahi bana; "Standby needed"
- * wale upar. Job mein kai machines hon to kaunsi, woh chuno. Saath mein standby units / accessories bhi de sakte ho.
+ * New standby case: always from the repair job of customer machine A (a customer machine reaches us only through a
+ * repair job, so there is no "by serial" route). Any open repair job without a case; "Standby needed" ones first.
+ * If the job has several machines, choose which. Standby units / accessories can be given at the same time.
  */
 export default function StandbyCreatePage() {
   const navigate = useNavigate()
@@ -31,7 +31,7 @@ export default function StandbyCreatePage() {
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
 
-  // Khule repair jobs jinka standby case nahi bana; search (hospital / serial / product) server par
+  // Open repair jobs without a standby case; search (hospital / serial / product) on the server
   const search = useDeferredValue(repairFilter.trim())
   const { data: repairs, isFetching: loadingRepairs } = useGetRepairsQuery({
     status: 'open',
@@ -42,9 +42,9 @@ export default function StandbyCreatePage() {
   const { data: chosenData } = useGetRepairQuery(repairId, { skip: !repairId })
   const [openCase, { isLoading }] = useOpenStandbyCaseMutation()
   const list = repairs?.data ?? []
-  // "Standby needed" bole gaye jobs upar
+  // Jobs marked "Standby needed" first
   const shownRepairs = [...list.filter((r) => r.standby_needed), ...list.filter((r) => !r.standby_needed)]
-  // Ek repair job mein kai machines ho sakti hain: case ek machine ka hota hai, to kaunsi woh chuno
+  // A repair job can have several machines: a case is for one machine, so choose which
   const chosenRepair = repairId ? chosenData?.data : null
   const repairMachines = (chosenRepair?.machines ?? []).filter((m) => !m.done)
   const repairLabel = (r) => {

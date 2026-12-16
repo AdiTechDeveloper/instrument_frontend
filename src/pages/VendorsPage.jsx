@@ -12,14 +12,14 @@ const PER_PAGE = 15
 
 export default function VendorsPage() {
   const { can } = usePermission()
-  // Asli naam, contact, GSTIN sirf is permission ke saath (backend bhi baaki ko nahi bhejta)
+  // Real name, contact and GSTIN only with this permission (the backend does not send them to others either)
   const canSeeIdentity = can('vendors.view_identity')
 
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('alias_name')
   const [direction, setDirection] = useState('asc')
   const [page, setPage] = useState(1)
-  const [formModal, setFormModal] = useState(null) // null = band, {} = naya, {vendor} = edit
+  const [formModal, setFormModal] = useState(null) // null = closed, {} = new, {vendor} = edit
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteVendor, { isLoading: isDeleting }] = useDeleteVendorMutation()
 
@@ -36,8 +36,8 @@ export default function VendorsPage() {
   const rows = data?.data ?? []
   const meta = data?.meta
 
-  // Akhri page ki sab rows delete ho jayein to pichhle page par jao
-  // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+  // If every row on the last page is deleted, go to the previous page
+  // (adjusted in render, not in an effect)
   const lastPage = Math.max(1, meta?.last_page ?? 1)
   if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
@@ -46,7 +46,7 @@ export default function VendorsPage() {
       await deleteVendor(deleteTarget.id).unwrap()
       toast.success('Vendor deleted.')
     } catch {
-      // Error ka toast interceptor de chuka hai
+      // The interceptor has already shown the error toast
     } finally {
       setDeleteTarget(null)
     }

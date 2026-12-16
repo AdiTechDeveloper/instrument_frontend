@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 
 /**
- * Har row ka apna meter: naam, bar (bhara hissa / poora), aur figure. rows = [{ key, label, value, max, text, to? }].
- * fill = bhare hisse ka rang, track = usi rang ka halka step. Status ka matlab ho to icon + likha label bhi do (statusLabel).
+ * One meter per row: name, bar (filled part / whole) and figure. rows = [{ key, label, value, max, text, to? }].
+ * fill = colour of the filled part, track = a light step of the same colour. If it means a status, also pass an icon + label (statusLabel).
  */
 export default function MeterList({ rows, fill, track, statusIcon = null, statusLabel = '' }) {
   return (

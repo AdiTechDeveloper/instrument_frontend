@@ -18,7 +18,7 @@ const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 const schema = z
   .object({
     name: requiredString('Name', 200),
-    state_code: z.string().min(1, 'State is required'), // string hi rahega ("05" jaise codes)
+    state_code: z.string().min(1, 'State is required'), // stays a string (codes like "05")
     city: requiredString('City', 100),
     address: requiredString('Address', 500),
     gstin: z
@@ -38,7 +38,7 @@ const schema = z
     ot_contact_phone: mobileField(),
     is_active: z.boolean(),
   })
-  // GSTIN ke pehle 2 digit state code se match hone chahiye
+  // The first 2 digits of the GSTIN must match the state code
   .superRefine((v, ctx) => {
     if (v.gstin && v.state_code && v.gstin.slice(0, 2) !== v.state_code) {
       ctx.addIssue({
@@ -47,7 +47,7 @@ const schema = z
         message: 'First 2 digits of GSTIN must match the selected state code',
       })
     }
-    // OT contact ka naam aur phone saath mein (phone delivery ka 2nd OTP number hai)
+    // OT contact name and phone go together (the phone is the 2nd OTP number for deliveries)
     if (v.ot_contact_phone && !v.ot_contact_name) {
       ctx.addIssue({ code: 'custom', path: ['ot_contact_name'], message: 'Enter the OT contact name' })
     }
@@ -56,7 +56,7 @@ const schema = z
     }
   })
 
-// Bahar wala component: states ki list aane tak ruka rehta hai
+// Outer component: waits until the state list has loaded
 export default function HospitalFormModal({ hospital, onClose }) {
   const isEdit = Boolean(hospital)
   const { data, isLoading, isError } = useGetGstStatesQuery()
@@ -182,7 +182,7 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
         <div>
           <p className="label mb-1">OT contact (optional)</p>
           <p className="mb-2 text-xs text-slate-500">
-            Delivery par OTP doctor ke phone ke saath is number par bhi jayega.
+            On delivery the OTP also goes to this number, along with the doctor's phone.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField

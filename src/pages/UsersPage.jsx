@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Avatar from '../componenets/ui/Avatar'
 import { useSelector } from 'react-redux'
 import toast from 'react-hot-toast'
 
@@ -43,7 +44,7 @@ export default function UsersPage() {
   const rows = data?.data ?? []
   const meta = data?.meta
 
-  // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+  // If the last page is empty after a delete, go to the previous page (adjusted in render, not in an effect)
   const lastPage = Math.max(1, meta?.last_page ?? 1)
   if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
@@ -62,7 +63,7 @@ export default function UsersPage() {
     setPage(1)
   }
 
-  // Activate/Deactivate: PUT ko poora data chahiye, isliye user ka maujooda data bhejte hain
+  // Activate / Deactivate: PUT needs the full data, so send the user's current data
   const handleStatusChange = async () => {
     const u = statusTarget
     try {
@@ -78,7 +79,7 @@ export default function UsersPage() {
       }).unwrap()
       toast.success(u.is_active ? 'User deactivated.' : 'User activated.')
     } catch (err) {
-      // 422 ka toast interceptor nahi dikhata (form ke liye hota hai), yahan form nahi hai
+      // The interceptor does not toast 422 (meant for forms), and there is no form here
       if (err?.status === 422) toast.error(err.data?.message || 'Could not update this user.')
     } finally {
       setStatusTarget(null)
@@ -197,19 +198,24 @@ export default function UsersPage() {
 
               {rows.map((u) => {
                 const isSelf = u.id === currentUserId
-                const locked = isSelf || u.role === 'super-admin' // backend inhe badalne nahi deta
+                const locked = isSelf || u.role === 'super-admin' // the backend does not allow changing these
                 const extraCount = u.extra_permissions?.length ?? 0
 
                 return (
                   <tr key={u.id} className="border-t">
                     <td className="px-4 py-3 font-medium">
-                      {u.name}
-                      {isSelf && <span className="badge badge-gray ml-2">You</span>}
-                      {u.must_change_password && (
-                        <span className="badge badge-gray ml-2" title="User has not set their own password yet">
-                          Temp password
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <Avatar user={u} size="sm" />
+                        <div>
+                          {u.name}
+                          {isSelf && <span className="badge badge-gray ml-2">You</span>}
+                          {u.must_change_password && (
+                            <span className="badge badge-gray ml-2" title="User has not set their own password yet">
+                              Temp password
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-slate-600">{u.email}</td>
                     <td className="px-4 py-3">

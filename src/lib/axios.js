@@ -11,7 +11,7 @@ export const api = axios.create({ baseURL: '/api/v1', ...config })
 
 export const csrf = () => axios.get('/sanctum/csrf-cookie', config)
 
-// 401 aane par kya karna hai, ye main.jsx batayega (circular import se bachne ke liye)
+// main.jsx decides what to do on a 401 (avoids a circular import)
 let onUnauthorized = () => {}
 export const setUnauthorizedHandler = (fn) => {
   onUnauthorized = fn
@@ -22,10 +22,10 @@ api.interceptors.response.use(
   (error) => {
     const { response, config } = error
 
-    // Jo request khud error sambhalti hai (login, fetchMe, logout)
+    // Requests that handle their own errors (login, fetchMe, logout)
     if (config?.skipGlobalError) return Promise.reject(error)
 
-    // id dene se same toast baar-baar stack nahi hota
+    // The id stops the same toast from stacking again and again
     if (!response) {
       toast.error('Network error. Please check your connection.', { id: 'network' })
     } else {
@@ -43,7 +43,7 @@ api.interceptors.response.use(
       } else if (status >= 500) {
         toast.error('Server error. Please try again later.', { id: 'server' })
       } else if (status !== 422) {
-        // 404 jaise baaki errors. 422 form khud field ke neeche dikhata hai.
+        // Other errors such as 404. A form shows 422 under its fields itself.
         toast.error(data?.message || 'Something went wrong.', { id: 'generic' })
       }
     }

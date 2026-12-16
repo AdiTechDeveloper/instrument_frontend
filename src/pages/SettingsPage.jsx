@@ -15,7 +15,7 @@ import { phoneDigits, numberRange } from '../lib/inputFilters'
 const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 const PREFIXES = ['invoice_prefix', 'proforma_prefix', 'challan_prefix', 'repair_prefix']
 
-// Form mein number string rehta hai, bhejte waqt Number banta hai
+// Numbers are strings in the form and become Number when sent
 const intField = (label, min, max) =>
   z
     .string()
@@ -50,7 +50,7 @@ const schema = z
     if (v.gstin && v.state_code && v.gstin.slice(0, 2) !== v.state_code) {
       ctx.addIssue({ code: 'custom', path: ['gstin'], message: 'First 2 digits of GSTIN must match the state' })
     }
-    // Do document types ka ek hi prefix ho to number takrayenge
+    // Two document types with the same prefix would clash in numbering
     PREFIXES.forEach((f) => {
       if (PREFIXES.some((o) => o !== f && v[o] === v[f])) {
         ctx.addIssue({ code: 'custom', path: [f], message: 'Each document type needs its own prefix' })
@@ -58,7 +58,7 @@ const schema = z
     })
   })
 
-// Bahar wala component: settings aur states aane tak ruka rehta hai
+// Outer component: waits until the settings and states have loaded
 export default function SettingsPage() {
   const settings = useGetSettingsQuery()
   const states = useGetGstStatesQuery()
@@ -121,7 +121,7 @@ function SettingsForm({ settings, stateOptions }) {
     try {
       const res = await updateSettings(values).unwrap()
       toast.success('Settings saved.')
-      // Save hui values ko naya "saaf" state bana do (isDirty false)
+      // Make the saved values the new "clean" state (isDirty false)
       const s = res.data
       reset(Object.fromEntries(Object.keys(values).map((k) => [k, str(s[k])])))
     } catch (err) {
@@ -138,7 +138,7 @@ function SettingsForm({ settings, stateOptions }) {
           <section className="card space-y-4 p-6">
             <div>
               <h2 className="font-semibold">Company</h2>
-              <p className="text-xs text-slate-500">Invoices, challans aur proforma par yahi details chhapengi.</p>
+              <p className="text-xs text-slate-500">These details are printed on invoices, challans and proformas.</p>
             </div>
             <FormField
               label="Company name"
@@ -173,7 +173,7 @@ function SettingsForm({ settings, stateOptions }) {
           <section className="card space-y-4 p-6">
             <div>
               <h2 className="font-semibold">Document number prefixes</h2>
-              <p className="text-xs text-slate-500">Jaise INV-2026-0001. Har document ka prefix alag hona chahiye.</p>
+              <p className="text-xs text-slate-500">Like INV-2026-0001. Each document needs its own prefix.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-4">
               <FormField label="Tax invoice" registration={register('invoice_prefix')} error={errors.invoice_prefix} filter="prefix" maxLength={10} />
@@ -186,7 +186,7 @@ function SettingsForm({ settings, stateOptions }) {
           <section className="card space-y-4 p-6">
             <div>
               <h2 className="font-semibold">Demo and reminders</h2>
-              <p className="text-xs text-slate-500">Ye default values hain. Har demo ya reminder par alag se badal sakte hain.</p>
+              <p className="text-xs text-slate-500">These are defaults. They can be changed on each demo or reminder.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField

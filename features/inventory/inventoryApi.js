@@ -1,7 +1,7 @@
 import { baseApi } from '../api/baseApi'
 
 // M4: purchases, units (stock), accessories stock, repair-in.
-// Purchase / repair-in ke baad units aur stock dono refresh hone chahiye, isliye Unit + BatchStock tags.
+// After a purchase / repair-in both units and stock must refresh, hence the Unit + BatchStock tags.
 const PURCHASES = { type: 'Purchase', id: 'LIST' }
 const UNITS = { type: 'Unit', id: 'LIST' }
 const BATCH = { type: 'BatchStock', id: 'LIST' }
@@ -35,7 +35,7 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/units/${id}` }),
       providesTags: (r, e, id) => [{ type: 'Unit', id }],
     }),
-    // Serial scan / type karke exact match
+    // Exact match by a scanned / typed serial
     lookupUnit: build.query({
       query: (q) => ({ url: '/units/lookup', params: { q } }),
       keepUnusedDataFor: 0,
@@ -62,12 +62,12 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/repairs/${id}` }),
       providesTags: (r, e, id) => [{ type: 'Repair', id }],
     }),
-    // body = FormData (photos ke saath)
+    // body = FormData (with photos)
     createRepair: build.mutation({
       query: (formData) => ({ url: '/repairs', method: 'post', data: formData }),
       invalidatesTags: [REPAIRS, UNITS],
     }),
-    // Pickup se pehle hi job cancel (machines customer ke paas hi rehti hain)
+    // Cancel the job before the pickup (the machines stay with the customer)
     cancelRepair: build.mutation({
       query: ({ id, reason }) => ({ url: `/repairs/${id}/cancel`, method: 'post', data: { reason } }),
       invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }],
@@ -75,7 +75,7 @@ export const inventoryApi = baseApi.injectEndpoints({
 
     // ---- Dropdowns of other modules, with extra fields
     getProductOptions: build.query({
-      // har option: { value, label, type, is_active, manufacturer }
+      // each option: { value, label, type, is_active, manufacturer }
       query: (params) => ({ url: '/products/options', params }),
       providesTags: [{ type: 'Product', id: 'LIST' }],
     }),

@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 
 import { formatDate, money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
-import { AMC_CHOICES, amcMonthsOf } from '../../lib/sales'
+import { AMC_CHOICES, amcMonthsOf, todayISO } from '../../lib/sales'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -16,13 +16,13 @@ const fmt = (d) => (d ? formatDate(d) : '-')
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 /**
- * Demo / emergency -> sale ka form. Sirf woh units jo hospital par hain (atStatus). Price proforma se bhara
- * aata hai (agar ho), warranty / AMC sale jaisa. Unit pehle se hospital par hai, isliye delivery nahi.
- * Standby case bhi yahi form use karta hai (customer ne standby unit rakh li): title / intro alag.
+ * Demo / emergency -> sale form. Only the units at the hospital (atStatus). Prices are prefilled from the proforma
+ * (if any), warranty / AMC as in a sale. The unit is already at the hospital, so there is no delivery.
+ * A standby case uses the same form (the customer kept the standby unit): different title / intro.
  * source: { id, hospital, doctor, items: [{ id, outcome, unit, product, unit_price?, keep_warranty? }], accessories? }
- * Lent accessories (items without unit, or source.accessories) bhi bik sakti hain: qty + price.
- * keep_warranty (standby keep): mode 'copy' = A ki warranty / AMC dates copy (inputs nahi), 'from_standby' = months bharo,
- * warranty standby wale din se ginti hai.
+ * Lent accessories (items without unit, or source.accessories) can be sold too: qty + price.
+ * keep_warranty (standby keep): mode 'copy' = copy A's warranty / AMC dates (no inputs), 'from_standby' = enter months,
+ * the warranty counts from the standby day.
  * convert: RTK mutation trigger ({ id, ...body }).
  */
 export default function ConvertToSaleForm({ source, products, atStatus, convert, isLoading, backTo, backLabel, title = 'Convert to sale', intro = null }) {
@@ -37,8 +37,9 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
 
   const [lines, setLines] = useState(() =>
     atHospital.map((i) => {
-      const months = productMap[String(i.product?.id)]?.default_warranty_months || 12
-      const preset = WARRANTY_CHOICES.includes(months)
+      // Product default (0 = No warranty)
+      const months = productMap[String(i.product?.id)]?.default_warranty_months ?? 12
+      const preset = months === 0 || WARRANTY_CHOICES.includes(months)
       return {
         item: i,
         selected: true,
@@ -88,7 +89,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
       if (!isMoney(l.unit_price)) e[`units.${k}.unit_price`] = 'Enter the price (max 2 decimals)'
       if (copies(l)) return
       const w = warrantyOf(l)
-      if (!Number.isInteger(w) || w < 1 || w > 120) e[`units.${k}.warranty_months`] = 'Warranty must be 1 to 120 months'
+      if (l.warranty_choice === 'custom' && (!Number.isInteger(w) || w < 1 || w > 120)) e[`units.${k}.warranty_months`] = 'Warranty must be 1 to 120 months'
       const amc = amcMonthsOf(l)
       const services = Number(l.amc_services || 0)
       if (l.amc_choice === 'custom' && (amc < 1 || amc > 120)) e[`units.${k}.amc_months`] = 'AMC must be 1 to 120 months'
@@ -129,7 +130,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
     }
   }
 
-  // Server errors units.<k> chuni hui lines ke index par aate hain; line i ka k nikaalo
+  // Server errors units.<k> use the index among the chosen lines; find k for line i
   const errFor = (i, field) => {
     const k = chosen.findIndex((l) => l.index === i)
     return k === -1 ? undefined : errors[`units.${k}.${field}`]
@@ -168,10 +169,11 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
             <Err msg={errors.invoice_date} />
           </div>
           <div>
-            <label className="label mb-1.5 block">Remind before expiry</label>
+            <label className="label mb-1.5 block">Warranty expiry reminder</label>
             <select value={leadMonths} onChange={(e) => setLeadMonths(e.target.value)} className="input">
               {[1, 2, 3].map((m) => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''} before</option>)}
             </select>
+            <p className="mt-1 text-xs text-slate-500">The hospital gets a message this long before the warranty (and the AMC, if any) ends.</p>
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Notes (optional)</label>
@@ -201,11 +203,18 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
               </div>
               {copies(l) ? (
                 <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900 md:col-span-7">
-                  <p className="font-medium">Same warranty as their machine (it is still in warranty)</p>
-                  <p>Warranty {fmt(l.item.keep_warranty.warranty_start)} to {fmt(l.item.keep_warranty.warranty_end)}</p>
-                  {l.item.keep_warranty.amc_end && (
-                    <p>AMC {fmt(l.item.keep_warranty.amc_start)} to {fmt(l.item.keep_warranty.amc_end)} · {l.item.keep_warranty.amc_services} service visit(s) left</p>
-                  )}
+                  <p className="font-medium">Same warranty and AMC as their machine had (we sold it)</p>
+                  <p>
+                    {l.item.keep_warranty.warranty_end
+                      ? <>Warranty {fmt(l.item.keep_warranty.warranty_start)} to {fmt(l.item.keep_warranty.warranty_end)}{l.item.keep_warranty.warranty_end < todayISO() && ' (already ended)'}</>
+                      : 'No warranty'}
+                  </p>
+                  {l.item.keep_warranty.amc_end ? (
+                    <p>
+                      AMC {fmt(l.item.keep_warranty.amc_start)} to {fmt(l.item.keep_warranty.amc_end)} · {l.item.keep_warranty.amc_services} service visit(s) left
+                      {l.item.keep_warranty.amc_end < todayISO() && ' (already ended)'}
+                    </p>
+                  ) : <p>No AMC</p>}
                 </div>
               ) : (
               <>
@@ -213,6 +222,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
                 <label className="label mb-1.5 block">Warranty</label>
                 <div className="flex gap-2">
                   <select disabled={!l.selected} value={l.warranty_choice} onChange={(e) => patch(i, { warranty_choice: e.target.value })} className="input">
+                    <option value="0">No warranty</option>
                     {WARRANTY_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                     <option value="custom">Custom</option>
                   </select>
@@ -222,7 +232,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
                 </div>
                 <Err msg={errFor(i, 'warranty_months')} />
                 {l.item.keep_warranty?.mode === 'from_standby' && (
-                  <p className="mt-1 text-xs text-slate-500">Their machine is out of warranty: counts from {fmt(l.item.keep_warranty.warranty_start)}, the day this unit went on standby.</p>
+                  <p className="mt-1 text-xs text-slate-500">We did not sell their machine: warranty and AMC count from {fmt(l.item.keep_warranty.warranty_start)}, the day this unit went on standby.</p>
                 )}
               </div>
               <div className="md:col-span-2">
@@ -244,6 +254,11 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
                 <input inputMode="numeric" disabled={!l.selected || !l.amc_choice} placeholder={l.amc_choice ? 'e.g. 2' : 'Choose AMC'} value={l.amc_services} onChange={(e) => patch(i, { amc_services: digits(e.target.value, 2) })} className={`input ${errFor(i, 'amc_services') ? 'input-error' : ''}`} />
                 <Err msg={errFor(i, 'amc_services')} />
               </div>
+              {l.amc_choice && (
+                <p className="text-xs text-slate-500 md:col-span-12">
+                  The AMC runs alongside the warranty. Visit dates are spread evenly; change them later on Warranty &amp; AMC.
+                </p>
+              )}
               </>
               )}
             </div>

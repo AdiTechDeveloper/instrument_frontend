@@ -3,7 +3,7 @@ import { actionLabel, moduleLabel, permissionLabel } from '../../lib/permissions
 export default function PermissionPicker({ modules, special = [], rolePermissions, value, onChange, canGrant }) {
   const selected = new Set(value)
 
-  // Saare modules ke actions ek jagah (view, create, update, delete)
+  // Every module's actions in one place (view, create, update, delete)
   const actions = [...new Set(modules.flatMap((m) => m.permissions.map((p) => p.action)))]
 
   const toggle = (name) =>
@@ -66,7 +66,7 @@ export default function PermissionPicker({ modules, special = [], rolePermission
       </table>
     </div>
 
-      {/* Special permissions: kisi role mein default nahi, sirf extra ke taur par */}
+      {/* Special permissions: not in any role by default, only as extras */}
       {special.length > 0 && (
         <div className="rounded-lg border">
           <p className="border-b bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500 uppercase">

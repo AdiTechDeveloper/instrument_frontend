@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 
 /**
- * Form mein error aate hi pehli galat field par cursor le jaata hai (aur scroll karke dikhata hai).
- * Un forms ke liye jo react-hook-form use nahi karte (sale, demo, emergency...); unke errors state object dete hain.
- * Galat field ko `input-error` class (ya aria-invalid) milti hai, wahi dhoondhte hain.
- * `errors` object ho sakta hai ({ field: msg }) ya ek akela message (string), dono chalte hain.
+ * When errors appear, moves the cursor to the first invalid field (and scrolls it into view).
+ * For forms that do not use react-hook-form (sale, demo, emergency...); their errors are a state object.
+ * An invalid field has the `input-error` class (or aria-invalid); that is what it looks for.
+ * `errors` may be an object ({ field: msg }) or a single message (string); both work.
  */
 export default function useFocusFirstError(errors, container) {
   useEffect(() => {

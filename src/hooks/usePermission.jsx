@@ -4,9 +4,12 @@ export default function usePermission() {
   const user = useSelector((state) => state.auth.user)
   const permissions = user?.permissions ?? []
 
-  // can('units.view') ya can(['units.view', 'stock.view']) -> koi bhi ek ho to true
+  // can('units.view') or can(['units.view', 'stock.view']) -> true if any one is held
   const can = (permission) =>
     Array.isArray(permission) ? permission.some((p) => permissions.includes(p)) : permissions.includes(permission)
 
-  return { can }
+  // Things like the AI assistant are for the super admin only (a role, not a permission)
+  const isSuperAdmin = user?.role === 'super-admin'
+
+  return { can, isSuperAdmin }
 }

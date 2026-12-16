@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRightLeft, Truck, Undo2 } from 'lucide-react'
+import { ArrowRightLeft, ScanLine, Truck, Undo2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import Modal from '../ui/Modal'
 import DispatchCard from './DispatchCard'
 import DispatchFormModal from './DispatchFormModal'
 import LentAccessories from './LentAccessories'
-import { COLLECTABLE_FROM } from '../../lib/dispatch'
+import ReceiveByScanModal from './ReceiveByScanModal'
+import usePermission from '../../hooks/usePermission'
+import { COLLECTABLE_FROM, RECEIVE_BY_SCAN_TYPES } from '../../lib/dispatch'
 import { useGetHospitalOptionsQuery } from '../../../features/hospitals/hospitalsApi'
 import { useGetDoctorOptionsQuery } from '../../../features/inventory/inventoryApi'
 import { useGetMovementQuery, useTransferMovementMutation } from '../../../features/dispatch/dispatchApi'
@@ -73,13 +75,15 @@ function TransferModal({ movement, onClose }) {
 }
 
 /**
- * Kisi bhi movement ka dispatch hissa: Deliver / Schedule pickup / Transfer buttons aur saari dispatches.
- * Movement page aur Repair detail page dono isse use karte hain.
+ * The dispatch part of any movement: Deliver / Schedule pickup / Transfer buttons and all its dispatches.
+ * Used by the Movement page and the Repair detail page.
  */
 export default function MovementDispatches({ movementId, autoDeliver = false, autoPickup = false }) {
   const { data, isLoading } = useGetMovementQuery(movementId)
   const [form, setForm] = useState(autoDeliver ? 'deliver' : autoPickup ? 'pickup' : null)
   const [transferOpen, setTransferOpen] = useState(false)
+  const [receiving, setReceiving] = useState(false)
+  const { can } = usePermission()
   const m = data?.data
 
   if (isLoading) return <p className="text-sm text-slate-500">Loading dispatches...</p>
@@ -88,12 +92,16 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
   const pickupUnits = m.items
     .filter((i) => i.unit && !i.returned_at && (COLLECTABLE_FROM[m.type.value] ?? []).includes(i.unit.status.value))
     .map((i) => ({ id: i.unit.id, serial_no: i.unit.serial_no, product: i.product }))
-  // Repair job: sirf woh machines wapas bhejo jo office mein ready hain (baaki vendor par / abhi customer ke paas)
+  // Repair job: send back only the machines ready at the office (the rest are at a vendor / still with the customer)
   const deliverUnits = m.type.value === 'repair_in'
     ? m.items
         .filter((i) => i.unit && !i.returned_at && ['under_repair', 'reserved'].includes(i.unit.status.value))
         .map((i) => ({ id: i.unit.id, serial_no: i.unit.serial_no, product: i.product }))
     : []
+  // The customer brought the machine to the office: receive it straight away by scanning (demo / emergency / standby, office staff)
+  const canReceiveByScan = m.status === 'open' && RECEIVE_BY_SCAN_TYPES.includes(m.type.value)
+    && can('units.scan') && can('dispatches.update')
+    && m.items.some((i) => i.unit && !i.returned_at && [...(COLLECTABLE_FROM[m.type.value] ?? []), 'pickup_in_transit'].includes(i.unit.status.value))
   const deliverText = m.type.value === 'repair_in' ? 'Send back to customer' : m.type.value === 'repair_out' ? 'Send to vendor' : 'Deliver'
 
   return (
@@ -103,6 +111,9 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
         <div className="flex flex-wrap gap-2">
           {m.can.deliver && (
             <button onClick={() => setForm('deliver')} className="btn btn-primary btn-sm"><Truck size={14} /> {deliverText}</button>
+          )}
+          {canReceiveByScan && (
+            <button onClick={() => setReceiving(true)} className="btn btn-primary btn-sm"><ScanLine size={14} /> Customer brought it back: scan</button>
           )}
           {m.can.pickup && (
             <button onClick={() => setForm('pickup')} className="btn btn-secondary btn-sm"><Undo2 size={14} /> Schedule pickup</button>
@@ -125,7 +136,7 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
         </div>
       )}
 
-      {/* Form tabhi khule jab backend bhi allow kare (autoDeliver URL se aata hai) */}
+      {/* Open the form only when the backend allows it too (autoDeliver comes from the URL) */}
       {form && m.can[form] && (
         <DispatchFormModal
           movementId={m.id}
@@ -136,6 +147,7 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
         />
       )}
       {transferOpen && <TransferModal movement={m} onClose={() => setTransferOpen(false)} />}
+      {receiving && <ReceiveByScanModal movement={m} onClose={() => setReceiving(false)} />}
     </div>
   )
 }

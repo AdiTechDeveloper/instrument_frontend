@@ -7,7 +7,7 @@ import { formatDateTime } from '../lib/download'
 
 const STATUS = { sent: 'badge-green', failed: 'bg-red-50 text-red-700', queued: 'bg-amber-50 text-amber-700' }
 
-// Har bheja gaya message (OTP masked). Failed WhatsApp messages ki wajah bhi yahin.
+// Every message sent (OTP masked). Also the reason for failed WhatsApp messages.
 export default function MessageLogPage() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')

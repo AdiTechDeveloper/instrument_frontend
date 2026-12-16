@@ -1,4 +1,4 @@
-// Permission ke code (jaise "sales.create", "units.scan") ki jagah user ko dikhne wale naam.
+// User-facing names instead of permission codes (such as "sales.create", "units.scan").
 
 const MODULE_NAMES = {
   manufacturers: 'Manufacturers', categories: 'Categories', subcategories: 'Subcategories', products: 'Products',

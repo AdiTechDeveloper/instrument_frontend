@@ -13,7 +13,7 @@ import { useGetCategoryOptionsQuery } from '../../../features/categories/categor
 import { useCreateSubcategoryMutation, useUpdateSubcategoryMutation } from '../../../features/categories/subcategoriesApi'
 
 
-// Select ki value string aati hai, isliye number mein badalte hain
+// A select gives a string, so convert it to a number
 const schema = z.object({
   category_id: z.string().min(1, 'Category is required').transform(Number),
   name: requiredString('Name', 120),

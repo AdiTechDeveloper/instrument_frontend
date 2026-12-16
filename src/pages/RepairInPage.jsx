@@ -21,7 +21,7 @@ const MAX_PHOTOS = 10
 const MAX_MACHINES = 20
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-// Sirf customer ke paas wali machine repair ke liye aa sakti hai
+// Only a machine the customer has can come in for repair
 const ACCEPTED = ['sold', 'repaired_delivered']
 
 const newMachine = () => ({
@@ -42,9 +42,9 @@ function FieldError({ error }) {
 }
 
 /**
- * Repair-in: ek job mein ek ya kai machines. Default: hamara staff pickup karega (save ke baad pickup form khulta hai);
- * customer khud office de gaya ho to "brought to the office" chuno, machine seedhe Under repair.
- * Machine scan / serial se mile to hospital aur doctor apne aap bhar jaate hain.
+ * Repair-in: one or more machines in one job. Default: our staff pick it up (the pickup form opens after saving);
+ * if the customer dropped it at the office, choose "brought to the office" and the machine goes straight to Under repair.
+ * When a machine is found by scan / serial, the hospital and doctor fill in by themselves.
  */
 export default function RepairInPage() {
   const navigate = useNavigate()
@@ -67,7 +67,7 @@ export default function RepairInPage() {
 
   const activeHospitals = (hospitals?.data ?? []).filter((h) => !h.label.endsWith('(inactive)'))
 
-  // Page band hone par bache hue preview URLs free karo (remove par turant free hote hain)
+  // Free leftover preview URLs when the page closes (removed ones are freed at once)
   const photosRef = useRef(photos)
   useEffect(() => {
     photosRef.current = photos
@@ -77,7 +77,7 @@ export default function RepairInPage() {
   const clearError = (key) => setErrors((e) => ({ ...e, [key]: undefined }))
   const patch = (i, p) => setMachines((list) => list.map((m, j) => (j === i ? { ...m, ...p } : m)))
 
-  // Machine mil gayi: hospital / doctor khaali hon to uske owner aur pichhle doctor se bhar do
+  // Machine found: fill an empty hospital / doctor from its owner and last doctor
   const choose = (i, unit) => {
     patch(i, { unit })
     clearError(`machines.${i}.unit_id`)

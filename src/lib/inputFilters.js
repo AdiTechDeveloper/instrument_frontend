@@ -1,6 +1,6 @@
 /**
- * Phone number ke sirf digits, max tak. 10 ke liye: +91 / 91 (12 digits) aur aage ka 0 (11 digits) hat jata hai.
- * Purane saved numbers ("+91 98765-43210") form mein khulte waqt bhi isi se saaf hote hain.
+ * Digits only of a phone number, up to max. For 10: a leading +91 / 91 (12 digits) or 0 (11 digits) is dropped.
+ * Old saved numbers ("+91 98765-43210") are cleaned the same way when a form opens.
  */
 export const phoneDigits = (v, max = 10) => {
   let d = String(v ?? '').replace(/\D/g, '')
@@ -34,14 +34,14 @@ export const filters = {
     fn: (v) => v.replace(/[^\p{L}\s.'-]/gu, ''),
     message: 'Only letters, spaces, . - and apostrophe are allowed',
   },
-  // Mobile / phone: sirf digits, 10 se zyada type hi nahi hota. Paste "+91 98765 43210" -> 9876543210
+  // Mobile / phone: digits only, no more than 10 can be typed. Paste "+91 98765 43210" -> 9876543210
   phone: {
     fn: (v) => phoneDigits(v),
     message: 'Only digits are allowed, 10 at most',
     inputMode: 'numeric',
     max: 10,
   },
-  // Videsh ka number (manufacturer): sirf digits, country code ke saath 15 tak
+  // Foreign number (manufacturer): digits only, up to 15 with the country code
   intlPhone: {
     fn: (v) => phoneDigits(v, 15),
     message: 'Only digits are allowed, 15 at most (with the country code)',
@@ -61,12 +61,12 @@ export const filters = {
   fn: (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ''),
   message: 'GSTIN has only capital letters and numbers',
 },
-// Manufacturer short code: sirf capital letters (chhote khud capital ho jate hain)
+// Manufacturer short code: capital letters only (lower case is turned to capitals)
 shortCode: {
   fn: (v) => v.toUpperCase().replace(/[^A-Z]/g, ''),
   message: 'Only letters A-Z are allowed',
 },
-// Document prefix (INV, PRO...): capital letters aur digits
+// Document prefix (INV, PRO...): capital letters and digits
 prefix: {
   fn: (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ''),
   message: 'Only letters and numbers are allowed',
@@ -76,8 +76,8 @@ regNo: {
   message: 'Only letters, numbers and - / . are allowed',
 },
 }
-// Range wala number filter. max se bada number type hi nahi hota.
-// decimals = kitne digit dashmlav ke baad allow (0 = sirf poore number)
+// Number filter with a range. A number above max cannot be typed.
+// decimals = digits allowed after the decimal point (0 = whole numbers only)
 export const numberRange = ({ max, decimals = 0 }) => ({
   fn: (v) => {
     let s = v.replace(decimals ? /[^\d.]/g : /\D/g, '')
@@ -85,7 +85,7 @@ export const numberRange = ({ max, decimals = 0 }) => ({
     if (decimals) {
       const i = s.indexOf('.')
       if (i !== -1) {
-        // sirf ek dot, aur dot ke baad decimals tak digits
+        // one dot only, and up to `decimals` digits after it
         s = s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '').slice(0, decimals)
       }
       if (s.startsWith('.')) s = '0' + s // ".5" -> "0.5"
@@ -93,7 +93,7 @@ export const numberRange = ({ max, decimals = 0 }) => ({
 
     s = s.replace(/^0+(?=\d)/, '') // "007" -> "7"
 
-    // Value max se badi ho to akhri akshar hatate jao
+    // While the value is above max, drop the last character
     while (s.length && Number(s) > max) s = s.slice(0, -1)
 
     return s

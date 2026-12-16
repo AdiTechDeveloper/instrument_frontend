@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
@@ -29,16 +30,25 @@ const selectClass = 'input w-auto'
 export default function ProductsPage() {
   const { can } = usePermission()
 
-  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  // Coming from the topbar search (?q=...): the search box is filled
+  const [searchParams] = useSearchParams()
+  const urlQ = searchParams.get('q') ?? ''
+  const [seenQ, setSeenQ] = useState(urlQ)
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: urlQ })
   const [sort, setSort] = useState('name')
   const [direction, setDirection] = useState('asc')
   const [page, setPage] = useState(1)
+  if (urlQ !== seenQ) {
+    setSeenQ(urlQ)
+    setFilters({ ...EMPTY_FILTERS, search: urlQ })
+    setPage(1)
+  }
   const [formModal, setFormModal] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const debouncedSearch = useDebounce(filters.search, 400)
 
-  // Filter dropdowns ka data
+  // Data for the filter dropdowns
   const { data: manufacturerOptions } = useGetManufacturerOptionsQuery()
   const { data: categoryOptions } = useGetCategoryOptionsQuery()
   const { data: subcategoryOptions } = useGetSubcategoryOptionsQuery(
@@ -63,11 +73,11 @@ export default function ProductsPage() {
   const rows = data?.data ?? []
   const meta = data?.meta
 
-  // Delete ke baad aakhri page khaali ho jaaye to pichhle page par (render mein adjust, effect nahi)
+  // If the last page is empty after a delete, go to the previous page (adjusted in render, not in an effect)
   const lastPage = Math.max(1, meta?.last_page ?? 1)
   if (meta && rows.length === 0 && page > lastPage) setPage(lastPage)
 
-  // Koi bhi filter badle to pehle page se shuru. Category badle to subcategory filter reset.
+  // Any filter change starts from page 1. A category change resets the subcategory filter.
   const setFilter = (key, value) => {
     setFilters((f) => ({
       ...f,
@@ -92,7 +102,7 @@ export default function ProductsPage() {
       await deleteProduct(deleteTarget.id).unwrap()
       toast.success('Product deleted.')
     } catch {
-      // 403/404 ka toast interceptor de chuka hai
+      // The interceptor has already toasted 403/404
     } finally {
       setDeleteTarget(null)
     }

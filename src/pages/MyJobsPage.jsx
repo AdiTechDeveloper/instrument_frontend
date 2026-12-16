@@ -10,7 +10,7 @@ const TABS = [
   { key: 'done', label: 'Done today' },
 ]
 
-// Staff ka mobile page: mujhe assign hui deliveries aur pickups. Hospital par OTP lo, photo daalo, collect karo.
+// Staff mobile page: deliveries and pickups assigned to me. Take the OTP at the hospital, add a photo, collect.
 export default function MyJobsPage() {
   const { data, isLoading, isFetching, isError, refetch } = useGetMyJobsQuery(undefined, { refetchOnFocus: true })
   const [tab, setTab] = useState('deliver')

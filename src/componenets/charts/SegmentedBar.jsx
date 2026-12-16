@@ -8,9 +8,9 @@ import { ChartTooltip, SeriesKey } from './ChartCard'
 const H = 28
 
 /**
- * Ek poore ka hissa-wise bar (jaise hamari machines kahan hain). parts = [{ key, label, value, color, to? }], 6 tak.
- * Har hissa apna block, 2px gap; jagah ho to andar uska %; neeche legend (naam). Hover / focus par naam, gintee, %.
- * Block par click = us status ki list.
+ * A part-to-whole bar (e.g. where our machines are). parts = [{ key, label, value, color, to? }], up to 6.
+ * Each part is its own block with a 2px gap; its % inside when there is room; legend (names) below. Name, count, % on hover / focus.
+ * Click a block = the list for that status.
  */
 export default function SegmentedBar({ parts, unit = 'units' }) {
   const [ref, width] = useElementWidth()

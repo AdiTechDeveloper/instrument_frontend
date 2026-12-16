@@ -43,12 +43,12 @@ export default function StockPage() {
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'own'
   const isUnits = tab !== 'accessories'
 
-  // ?status=on_demo (dashboard ke links) se shuru ka status filter
+  // Starting status filter from ?status=on_demo (dashboard links)
   const [filters, setFilters] = useState(() => ({ ...EMPTY, status: params.get('status') ?? '' }))
   const [page, setPage] = useState(1)
   const debouncedSearch = useDebounce(filters.search, 400)
 
-  // Tab badle to filters aur page reset
+  // Tab change: reset the filters and page
   const changeTab = (key) => {
     setParams({ tab: key })
     setFilters(EMPTY)

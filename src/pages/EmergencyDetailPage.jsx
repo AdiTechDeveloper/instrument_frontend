@@ -88,6 +88,7 @@ export default function EmergencyDetailPage() {
 
       <div className="card">
         <h2 className="border-b px-5 py-3 font-semibold">Units</h2>
+        <div className="overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>
@@ -115,6 +116,7 @@ export default function EmergencyDetailPage() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {e.status !== 'cancelled' && can('dispatches.view') && <MovementDispatches key={e.id} movementId={e.id} />}

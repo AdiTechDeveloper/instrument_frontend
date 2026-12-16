@@ -10,7 +10,7 @@ import { formatDateTime } from '../lib/download'
 
 const EMPTY = { search: '', status: 'pending,in_transit', direction: '', channel: '', assigned_user_id: '' }
 
-// Office ka dispatch board: saari deliveries aur pickups, khule wale upar.
+// The office dispatch board: all deliveries and pickups, open ones first.
 export default function DispatchesPage() {
   const [filters, setFilters] = useState(EMPTY)
   const [page, setPage] = useState(1)

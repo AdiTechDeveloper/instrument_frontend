@@ -9,7 +9,7 @@ const AXIS_H = 24
 const LEFT = 44
 const TOP = 18
 
-/** Upar 4px gol, neeche (baseline par) seedha column */
+/** Column with a 4px round top and a flat bottom (on the baseline) */
 function columnPath(x, y, w, h) {
   const r = Math.min(4, w / 2, h)
   if (h <= 0) return ''
@@ -17,10 +17,11 @@ function columnPath(x, y, w, h) {
 }
 
 /**
- * Ek series ka column chart (jaise mahine-wise sales). data = [{ key, label, value, tip }]: tip = tooltip / label text.
- * Aakhri column (abhi ka mahina) par value likhi hoti hai; baaki hover / focus par tooltip, aur Table view mein.
+ * Column chart of one series (e.g. sales by day / month). data = [{ key, label, value, tip }]: tip = tooltip / label text.
+ * The last column shows its value; the others on hover / focus in a tooltip, and in the Table view.
+ * Many columns (30 days): x-axis names on every second / third column, as space allows. onSelect(d): column click / Enter.
  */
-export default function ColumnChart({ data, color = SERIES[0], valueText = tickText, name = 'Value', highlightLast = true }) {
+export default function ColumnChart({ data, color = SERIES[0], valueText = tickText, name = 'Value', highlightLast = true, onSelect, selectHint = 'open' }) {
   const [ref, width] = useElementWidth()
   const [hover, setHover] = useState(null)
   const max = Math.max(0, ...data.map((d) => d.value))
@@ -31,10 +32,11 @@ export default function ColumnChart({ data, color = SERIES[0], valueText = tickT
   const barW = Math.min(24, band * 0.6)
   const yOf = (v) => TOP + PLOT_H - (v / top) * PLOT_H
   const last = data.length - 1
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor(plotW / 46))))
 
   return (
     <div ref={ref} className="relative min-w-0" onPointerLeave={() => setHover(null)}>
-      <svg width={width} height={TOP + PLOT_H + AXIS_H} role="img" aria-label={`${name} by month`} className="block">
+      <svg width={width} height={TOP + PLOT_H + AXIS_H} role="img" aria-label={name} className="block">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={LEFT} x2={width - 8} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? CHROME.axis : CHROME.grid} strokeWidth="1" />
@@ -50,7 +52,7 @@ export default function ColumnChart({ data, color = SERIES[0], valueText = tickT
           return (
             <g key={d.key}>
               <path d={columnPath(cx - barW / 2, TOP + PLOT_H - h, barW, h)} fill={color} opacity={hover === null || active ? 1 : 0.55} />
-              {/* Hover / focus ka area: poora band, column se bada */}
+              {/* Hover / focus area: the whole band, bigger than the column */}
               <rect
                 x={LEFT + band * i}
                 y={TOP}
@@ -58,13 +60,18 @@ export default function ColumnChart({ data, color = SERIES[0], valueText = tickT
                 height={PLOT_H}
                 fill="transparent"
                 tabIndex={0}
-                aria-label={`${d.label}: ${d.tip ?? valueText(d.value)}`}
+                aria-label={`${d.long ?? d.label}: ${d.tip ?? valueText(d.value)}${onSelect ? `. Press Enter to ${selectHint}.` : ''}`}
+                role={onSelect ? 'button' : undefined}
                 onPointerEnter={() => setHover(i)}
                 onFocus={() => setHover(i)}
                 onBlur={() => setHover(null)}
-                className="cursor-default outline-none focus-visible:fill-slate-100/40"
+                onClick={onSelect ? () => onSelect(d) : undefined}
+                onKeyDown={onSelect ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(d)) : undefined}
+                className={`${onSelect ? 'cursor-pointer' : 'cursor-default'} outline-none focus-visible:fill-slate-100/40`}
               />
-              <text x={cx} y={TOP + PLOT_H + 16} textAnchor="middle" fontSize="11" fill={CHROME.muted}>{d.label}</text>
+              {(i % labelEvery === 0) && (
+                <text x={cx} y={TOP + PLOT_H + 16} textAnchor="middle" fontSize="11" fill={CHROME.muted}>{d.label}</text>
+              )}
               {highlightLast && i === last && d.value > 0 && (
                 <text x={cx} y={TOP + PLOT_H - h - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill={CHROME.text}>
                   {valueText(d.value)}
@@ -78,6 +85,7 @@ export default function ColumnChart({ data, color = SERIES[0], valueText = tickT
         <ChartTooltip x={LEFT + band * hover + band / 2} y={yOf(data[hover].value)} width={width}>
           <div className="text-sm font-semibold text-slate-900">{data[hover].tip ?? valueText(data[hover].value)}</div>
           <div className="text-slate-500">{data[hover].long ?? data[hover].label}</div>
+          {onSelect && <div className="mt-0.5 text-[11px] text-slate-400">Click to {selectHint}</div>}
         </ChartTooltip>
       )}
     </div>

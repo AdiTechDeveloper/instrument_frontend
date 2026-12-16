@@ -7,7 +7,7 @@ import { useGetAlertsQuery } from '../../../features/messages/messagesApi'
 const DOT = { danger: 'bg-red-500', warning: 'bg-amber-500', info: 'bg-sky-500' }
 
 // Notification bell: overdue / ending demos, emergencies, standby, vendor repairs, warranty/AMC due, my jobs.
-// Backend live calculate karta hai; har 60 second refresh.
+// The backend calculates them live; refreshed every 60 seconds.
 export default function AlertsBell() {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)

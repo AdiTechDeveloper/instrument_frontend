@@ -6,7 +6,7 @@ import { useGetReportListQuery, useLazyGetReportQuery } from '../../features/rep
 import { useGetVendorOptionsQuery } from '../../features/vendors/vendorsApi'
 import { downloadFile } from '../lib/download'
 
-// Har report ke filter. Period wali reports ka default: is financial year ki shuruaat se aaj tak (backend).
+// Filters of each report. Reports with a period default to the start of this financial year until today (backend).
 const FILTERS = {
   stock: ['status'],
   units_with_clients: [],
@@ -22,7 +22,7 @@ const STATUS_OPTIONS = [
   ['under_repair', 'Under repair'],
   ['on_demo,on_standby,on_emergency', 'Out (demo / standby / emergency)'],
   ['sold', 'Sold'],
-  ['', 'All statuses'],
+  ['all', 'All statuses'],
 ]
 
 export default function ReportsPage() {
@@ -62,8 +62,8 @@ export default function ReportsPage() {
     }
   }
 
-  // Report tabhi dikhao jab sach mein aayi ho aur chuni hui report ki hi ho.
-  // (Pehle render par current aur data dono undefined hote hain: undefined === undefined true hota hai, isse crash hota tha.)
+  // Show the report only when it has really arrived and belongs to the chosen report.
+  // (On the first render both current and data are undefined: undefined === undefined is true, which used to crash.)
   const report = current && data?.data && data.data.key === current ? data.data : null
   const meta = data?.meta ?? { total: report?.rows?.length ?? 0, shown: report?.rows?.length ?? 0 }
 

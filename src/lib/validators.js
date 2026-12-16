@@ -34,7 +34,7 @@ export const lettersField = (label, max = 80) =>
 const MOBILE_RE = /^[6-9]\d{9}$/
 export const MOBILE_MESSAGE = 'Enter a 10-digit mobile number (starting with 6, 7, 8 or 9)'
 
-/** Mobile: 10 digits, 6-9 se shuru. Khaali = null (required ho to error). */
+/** Mobile: 10 digits starting with 6-9. Empty = null (an error when required). */
 export const mobileField = ({ required = false, label = 'Mobile number' } = {}) =>
   z
     .string()
@@ -43,7 +43,7 @@ export const mobileField = ({ required = false, label = 'Mobile number' } = {}) 
     .refine((v) => v === '' || MOBILE_RE.test(v), MOBILE_MESSAGE)
     .transform((v) => (v === '' ? null : v))
 
-/** Office / landline: koi bhi 10 digits (STD code ke saath, aage ka 0 nahi). */
+/** Office / landline: any 10 digits (with the STD code, no leading 0). */
 export const tenDigitPhoneField = () =>
   z
     .string()
@@ -51,7 +51,7 @@ export const tenDigitPhoneField = () =>
     .refine((v) => v === '' || /^\d{10}$/.test(v), 'Enter a 10-digit number (landline with the STD code, without the leading 0)')
     .transform((v) => (v === '' ? null : v))
 
-/** Videsh ka number bhi chale: 6 se 15 digits, country code ke saath. */
+/** Foreign numbers too: 6 to 15 digits with the country code. */
 export const intlPhoneField = () =>
   z
     .string()

@@ -14,7 +14,7 @@ import { sessionExpired } from '../../features/auth/authSlice'
 import { baseApi } from '../../features/api/baseApi'
 import { api, csrf } from '../lib/axios'
 
-// Backend rule: kam se kam 8 character, ek letter aur ek number
+// Backend rule: at least 8 characters, one letter and one number
 const schema = z
   .object({
     password: z
@@ -36,7 +36,7 @@ export default function ResetPasswordPage() {
   const [formError, setFormError] = useState('')
 
   const token = params.get('token') ?? ''
-  // URL mein '+' kabhi space ban jata hai. Email mein space hota nahi, to wapas '+' kar do.
+  // A '+' in the URL sometimes becomes a space. Emails have no spaces, so turn it back into '+'.
   const email = (params.get('email') ?? '').replace(/ /g, '+').toLowerCase()
 
   const {
@@ -71,24 +71,24 @@ export default function ResetPasswordPage() {
       await csrf()
       const res = await api.post('/auth/reset-password', { token, email, ...values })
 
-      // Is browser mein koi purana login ho to saaf karo (backend ne sessions delete kar diye hain)
+      // Clear any old login in this browser (the backend has deleted the sessions)
       dispatch(sessionExpired())
       dispatch(baseApi.util.resetApiState())
 
       toast.success(res.data?.message || 'Your password has been reset. You can sign in now.')
       navigate('/login', { replace: true })
     } catch (err) {
-      if (err.response?.status !== 422) return // baaki errors ka toast interceptor de chuka hai
+      if (err.response?.status !== 422) return // the interceptor has already toasted other errors
 
       const data = err.response.data
       const fieldErrors = data?.errors ?? {}
 
-      // Password fields ke errors field ke neeche
+      // Password field errors under the fields
       ;['password', 'password_confirmation'].forEach((f) => {
         if (fieldErrors[f]) setError(f, { type: 'server', message: fieldErrors[f][0] }, { shouldFocus: true })
       })
 
-      // Token/email ke errors (invalid ya expired link) upar ke box mein
+      // Token / email errors (invalid or expired link) in the box above
       const linkError = fieldErrors.token?.[0] || fieldErrors.email?.[0]
       const hasFieldError = fieldErrors.password || fieldErrors.password_confirmation
       if (linkError || !hasFieldError) {

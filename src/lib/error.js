@@ -6,7 +6,7 @@ export function getErrorMessage(error) {
   )
 }
 
-// 422 ke field-wise errors ke liye: { email: 'msg', password: 'msg' }
+// For 422 field errors: { email: 'msg', password: 'msg' }
 export function getFieldErrors(error) {
   const errors = error?.response?.data?.errors
   if (!errors) return {}

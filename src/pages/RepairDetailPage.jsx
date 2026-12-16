@@ -42,7 +42,7 @@ export default function RepairDetailPage() {
     try {
       await openFile(`/units/${unitId}/label`)
     } catch {
-      // toast interceptor se
+      // toast from the interceptor
     } finally {
       setPrinting(false)
     }
@@ -195,7 +195,7 @@ export default function RepairDetailPage() {
         </div>
       )}
 
-      {/* Repair ke baad customer ko wapas bhejna (delivery + OTP) */}
+      {/* Sending it back to the customer after the repair (delivery + OTP) */}
       {can('dispatches.view') && <MovementDispatches movementId={r.id} autoPickup={params.get('pickup') === '1'} />}
 
       {cancelling && (

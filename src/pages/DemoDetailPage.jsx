@@ -185,7 +185,7 @@ export default function DemoDetailPage() {
         </div>
         {d.status === 'open' && (
           <p className="border-t px-5 py-3 text-xs text-slate-500">
-            Units can come back one at a time: "Schedule pickup" lets you choose the units, or scan each unit at the office.
+            Units can come back one at a time: "Schedule pickup" lets you choose the units. If the customer sends or brings a unit to the office, use "Customer brought it back: scan" below.
             The demo closes when the last unit is back or sold.
           </p>
         )}

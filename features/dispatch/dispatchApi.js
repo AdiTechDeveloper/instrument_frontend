@@ -1,7 +1,7 @@
 import { baseApi } from '../api/baseApi'
 
 // M5: dispatch (deliver / pickup), OTP, My jobs, movement page, scan, transfer, status reversal.
-// Koi bhi action unit ka status badal sakta hai, isliye Unit, Repair aur Movement tags bhi refresh.
+// Any action can change a unit's status, so the Unit, Repair and Movement tags refresh too.
 const AFTER_ACTION = [
   { type: 'Dispatch', id: 'LIST' },
   { type: 'Movement', id: 'ANY' },
@@ -48,7 +48,7 @@ export const dispatchApi = baseApi.injectEndpoints({
       providesTags: [{ type: 'User', id: 'LIST' }],
     }),
 
-    // body = FormData (proof photos ke saath)
+    // body = FormData (with proof photos)
     createDispatch: build.mutation({
       query: (formData) => ({ url: '/dispatches', method: 'post', data: formData }),
       invalidatesTags: AFTER_ACTION,
@@ -62,7 +62,7 @@ export const dispatchApi = baseApi.injectEndpoints({
       invalidatesTags: AFTER_ACTION,
     }),
     generateOtp: build.mutation({
-      // phone: OTP kisi aur number par bhejna ho (khaali = dispatch ke numbers)
+      // phone: to send the OTP to another number (empty = the dispatch numbers)
       query: ({ id, phone }) => ({ url: `/dispatches/${id}/otp`, method: 'post', data: phone ? { phone } : {} }),
       invalidatesTags: AFTER_ACTION,
     }),
@@ -78,7 +78,7 @@ export const dispatchApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/dispatches/${id}/collect`, method: 'post' }),
       invalidatesTags: AFTER_ACTION,
     }),
-    // Vendor ko delivery: OTP nahi, haath mein diya / phone par confirm karke tick
+    // Delivery to a vendor: no OTP, tick after handing over / confirming by phone
     markDeliveredDispatch: build.mutation({
       query: (id) => ({ url: `/dispatches/${id}/delivered`, method: 'post' }),
       invalidatesTags: AFTER_ACTION,
@@ -87,7 +87,7 @@ export const dispatchApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/dispatches/${id}/received`, method: 'post' }),
       invalidatesTags: AFTER_ACTION,
     }),
-    // Udhaar gayi accessories wapas ginna: lines [{item_id, received, missing}]
+    // Count lent accessories back: lines [{item_id, received, missing}]
     countAccessories: build.mutation({
       query: ({ id, ...body }) => ({ url: `/movements/${id}/accessories`, method: 'post', data: body }),
       invalidatesTags: [...AFTER_ACTION, 'Demo', 'Standby', 'Emergency', { type: 'Demo', id: 'LIST' }, { type: 'Standby', id: 'LIST' }, { type: 'Emergency', id: 'LIST' }],

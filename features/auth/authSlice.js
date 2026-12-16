@@ -44,6 +44,26 @@ export const updateProfile = createAsyncThunk(
   }
 )
 
+// Profile photo: upload a file (already shrunk); null = remove the photo. Response = the updated user.
+export const saveAvatar = createAsyncThunk(
+  'auth/saveAvatar',
+  async (file, { rejectWithValue }) => {
+    try {
+      let res
+      if (file) {
+        const body = new FormData()
+        body.append('avatar', file)
+        res = await api.post('/auth/avatar', body)
+      } else {
+        res = await api.delete('/auth/avatar')
+      }
+      return res.data.data
+    } catch (err) {
+      return rejectWithValue(err.response?.data ?? { message: 'Network error' })
+    }
+  }
+)
+
 export const changePassword = createAsyncThunk(
   'auth/changePassword',
   async (values, { rejectWithValue }) => {
@@ -98,8 +118,11 @@ const authSlice = createSlice({
       .addCase(updateProfile.fulfilled, (state, action) => {
         state.user = action.payload
       })
+      .addCase(saveAvatar.fulfilled, (state, action) => {
+        state.user = action.payload
+      })
 
-      // Backend ne flag false kar diya, to first-login wala redirect band
+      // The backend cleared the flag, so stop the first-login redirect
       .addCase(changePassword.fulfilled, (state) => {
         if (state.user) state.user.must_change_password = false
       })

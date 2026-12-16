@@ -1,7 +1,7 @@
 import { baseApi } from '../api/baseApi'
 
 // M8: vendor repairs (repair-out), standby cases, emergencies, repair invoice.
-// Har action unit status badal sakta hai, isliye units / movements / dispatches bhi refresh.
+// Every action can change unit status, so units / movements / dispatches refresh too.
 const COMMON = [
   { type: 'Unit', id: 'LIST' },
   'Unit',
@@ -59,7 +59,7 @@ export const serviceApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/standby-cases/${id}/replace`, method: 'post', data: body }),
       invalidatesTags: SB,
     }),
-    // Machine A repair nahi ho sakti: customer hamari standby unit(s) rakh leta hai -> sale + tax invoice
+    // Machine A cannot be repaired: the customer keeps our standby unit(s) -> sale + tax invoice
     keepStandbyUnits: build.mutation({
       query: ({ id, ...body }) => ({ url: `/standby-cases/${id}/keep`, method: 'post', data: body }),
       invalidatesTags: [...SB, { type: 'Sale', id: 'LIST' }],

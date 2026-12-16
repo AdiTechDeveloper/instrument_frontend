@@ -15,7 +15,7 @@ function Fallback({ message, onReload }) {
   )
 }
 
-// React Router ka errorElement: kisi page ke render mein error aaye to poori app safed na ho
+// React Router errorElement: an error while rendering a page must not blank the whole app
 export function RouteError() {
   const error = useRouteError()
   if (isRouteErrorResponse(error) && error.status === 404) {
@@ -29,7 +29,7 @@ export function RouteError() {
   return <Fallback message={error?.message ?? String(error)} onReload={() => window.location.reload()} />
 }
 
-// Router ke bahar ke errors (App start) ke liye
+// For errors outside the router (app start)
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)

@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom'
 import { SERIES } from '../../lib/charts'
 
 /**
- * Sabse bade pehle: har row ka naam, ek patli bar (ek hi rang) aur bar ke sire par value.
- * rows = [{ key, label, value, text, tip?, to? }]: text = sire par likhi value, tip = hover par extra jaankari.
+ * Biggest first: each row's name, a thin bar (one colour) and the value at the end of the bar.
+ * rows = [{ key, label, value, text, tip?, to? }]: text = value at the end, tip = extra detail on hover.
  */
 export default function RankedBars({ rows, color = SERIES[0], empty = 'Nothing in this period.' }) {
   const [hover, setHover] = useState(null)

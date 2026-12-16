@@ -14,7 +14,7 @@ import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
-// Emergency: free loan, koi bill nahi (sirf delivery challan). Expected return ke baad team ko overdue alert.
+// Emergency: a free loan, no bill (delivery challan only). Overdue alert to the team after the expected return.
 export default function EmergencyCreatePage() {
   const navigate = useNavigate()
   const [hospitalId, setHospitalId] = useState('')

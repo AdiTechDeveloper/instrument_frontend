@@ -3,7 +3,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useDispatch, useSelector } from "react-redux";
-import { Clock, Loader2, Microscope } from "lucide-react";
+import { Clock, Loader2 } from "lucide-react";
+import BrandLogo from "../componenets/layout/BrandLogo";
 import { login } from "../../features/auth/authSlice";
 import FormField from "../componenets/ui/FormField";
 import { Link } from "react-router-dom";
@@ -13,8 +14,8 @@ const schema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
-// Bahut baar galat password: server batata hai kitne second rukna hai (retry_after).
-// Tab tak button band aur countdown chalta hai. Refresh par bhi yaad rahe, isliye sessionStorage.
+// Too many wrong passwords: the server says how many seconds to wait (retry_after).
+// Until then the button is disabled and a countdown runs. Kept in sessionStorage so a refresh remembers it.
 const LOCK_KEY = "loginLockedUntil";
 const readLock = () => Number(sessionStorage.getItem(LOCK_KEY)) || 0;
 const formatLeft = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -68,7 +69,7 @@ export default function LoginPage() {
     }
   };
 
-  // Rok wala error countdown se dikhate hain, server ka text nahi
+  // The lockout error is shown by the countdown, not the server's text
   const serverError = error?.retry_after ? null : error?.errors?.email?.[0] || error?.message;
   const loading = status === "loading";
 
@@ -76,10 +77,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-slate-100 p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-lg">
-            <Microscope size={24} />
-          </div>
-          <h1 className="page-title">Instrument Manager</h1>
+          <BrandLogo className="mx-auto mb-5 block w-fit" imgClassName="!h-14" />
           <p className="mt-1 text-sm text-slate-500">Sign in to your account</p>
         </div>
 

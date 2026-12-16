@@ -1,7 +1,7 @@
 import { api } from './axios'
 
-// PDF jaisi file axios se (session cookie ke saath) laake browser mein download karwata hai.
-// <a href> seedha nahi chalta kyunki /api ko auth chahiye aur error par JSON aata hai.
+// Fetches a file such as a PDF with axios (with the session cookie) and has the browser download it.
+// A plain <a href> does not work because /api needs auth and returns JSON on errors.
 export async function downloadFile(url, filename) {
   const res = await api.get(url, { responseType: 'blob' })
   const blobUrl = URL.createObjectURL(res.data)
@@ -14,7 +14,7 @@ export async function downloadFile(url, filename) {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
 }
 
-// Label PDF naye tab mein kholta hai, taaki seedha print ho sake.
+// Opens a label PDF in a new tab so it can be printed straight away.
 export async function openFile(url) {
   const tab = window.open('', '_blank')
   try {

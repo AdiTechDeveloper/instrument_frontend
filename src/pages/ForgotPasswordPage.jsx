@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
           'If this email belongs to an active account, a password reset link has been sent.'
       )
     } catch (err) {
-      // 429 aur 5xx ka toast interceptor de chuka hai. 422 yahan sambhalte hain.
+      // The interceptor has already toasted 429 and 5xx. 422 is handled here.
       if (err.response?.status === 422) {
         const handled = applyServerErrors(err.response.data, setError)
         if (!handled) setFormError(err.response.data?.message || 'Could not send the reset link.')

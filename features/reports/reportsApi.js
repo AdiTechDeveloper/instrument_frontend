@@ -4,8 +4,8 @@ import { baseApi } from '../api/baseApi'
 export const reportsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getDashboard: build.query({
-      // months = 3 / 6 / 12: trend charts ka period
-      query: (months = 6) => ({ url: '/dashboard', params: { months } }),
+      // { from, to } (YYYY-MM-DD): numbers for this period; by day up to 62 days, else by month
+      query: (period) => ({ url: '/dashboard', params: period }),
       providesTags: ['Dashboard'],
     }),
     getReportList: build.query({

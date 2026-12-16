@@ -14,7 +14,7 @@ export const categoriesApi = baseApi.injectEndpoints({
     }),
     getCategoryOptions: build.query({
       query: () => ({ url: '/categories/options' }),
-      // Category create/edit/delete ke baad dropdown apne aap refresh ho
+      // Refresh the dropdown after a category is created / edited / deleted
       providesTags: [LIST],
     }),
     createCategory: build.mutation({

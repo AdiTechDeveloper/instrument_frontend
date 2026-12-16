@@ -70,11 +70,11 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
 }
 
 /**
- * Ek delivery/pickup aur uske saare kaam. Buttons backend ke "can" se aate hain:
- * - Hospital ko delivery: OTP (dispatch ke numbers par, ya "Other number" mein likha number).
- * - Vendor ko delivery: OTP nahi; "Mark delivered" (in-house: haath mein diya; baaki: phone par confirm karke).
- * - Pickup: label scan karke (Scan page). OTP sirf tab jab label phat gaya ho. Courier/porter: office "Mark collected".
- * mobile = My jobs page ke liye bade buttons aur hospital ka address/phone.
+ * One delivery / pickup and everything done on it. The buttons come from the backend's "can":
+ * - Delivery to a hospital: OTP (to the dispatch numbers, or a number typed in "Other number").
+ * - Delivery to a vendor: no OTP; "Mark delivered" (in-house: handed over; others: after confirming by phone).
+ * - Pickup: by scanning the label (Scan page). OTP only when the label is torn. Courier / porter: office "Mark collected".
+ * mobile = big buttons and the hospital's address / phone for the My jobs page.
  */
 export default function DispatchCard({ dispatch: d, mobile = false, showMovementLink = false }) {
   const [code, setCode] = useState('')
@@ -208,7 +208,7 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         </div>
       )}
 
-      {/* Vendor ko delivery: OTP nahi, tick karo */}
+      {/* Delivery to a vendor: no OTP, just tick */}
       {d.can.mark_delivered && (
         <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sm">
           <p className="text-sky-800">
@@ -222,12 +222,14 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         </div>
       )}
 
-      {/* Pickup: label scan karke collect */}
+      {/* Pickup: collect by scanning the label */}
       {d.can.scan_collect && (
         <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
           <p className="text-slate-700">
-            Collect by scanning each machine's QR label on the Scan page.{' '}
-            {d.can.otp ? 'Use the OTP only if a label is damaged.' : 'No OTP here: if a label is damaged, use "Mark collected".'}
+            {d.channel.value === 'in_house'
+              ? "Collect by scanning each machine's QR label on the Scan page. No message goes to the customer. "
+              : 'When the parcel reaches the office, scan each machine on the Scan page and tap "Received at office". No OTP, no message to the customer. '}
+            {d.channel.value === 'in_house' && (d.can.otp ? 'Use the OTP only if a label is damaged.' : 'If a label is damaged, use "Mark collected".')}
           </p>
           <Link to="/scan" className={`${btn} btn-primary`}>
             <ScanLine size={14} /> Scan to collect
@@ -235,7 +237,7 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         </div>
       )}
 
-      {/* OTP: assigned staff (in-house) ya office. Pickup mein optional. */}
+      {/* OTP: assigned staff (in-house) or the office. Optional on a pickup. */}
       {d.can.act && (
         <div className="space-y-2">
           {d.can.otp && otpActive && (
@@ -312,7 +314,7 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
                 disabled={collectState.isLoading}
                 className={`${btn} btn-secondary`}
               >
-                {collectState.isLoading ? 'Saving...' : d.can.otp ? 'Mark collected (courier / porter)' : 'Mark collected'}
+                {collectState.isLoading ? 'Saving...' : 'Mark collected (no scan)'}
               </button>
             )}
           </div>
@@ -344,7 +346,11 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
               ? `override: ${d.override_reason}`
               : d.confirmation_method === 'manual'
                 ? 'confirmed by staff / phone'
-                : d.confirmation_method})
+                : d.confirmation_method === 'office'
+                  ? 'received at office'
+                  : d.confirmation_method === 'scan'
+                    ? 'label scanned'
+                    : d.confirmation_method})
         </div>
       )}
       {d.status === 'cancelled' && d.cancel_reason && <div className="text-xs text-slate-500">Reason: {d.cancel_reason}</div>}

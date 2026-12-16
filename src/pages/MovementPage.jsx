@@ -9,7 +9,7 @@ import MovementDispatches from '../componenets/dispatch/MovementDispatches'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import { formatDate, openFile } from '../lib/download'
 
-// In movements ka delivery challan nahi banta (backend bhi mana karta hai)
+// These movements have no delivery challan (the backend refuses too)
 const NO_CHALLAN = ['purchase', 'repair_in', 'return']
 
 function Info({ label, children }) {
@@ -21,8 +21,8 @@ function Info({ label, children }) {
   )
 }
 
-// Har movement (sale, demo, standby, emergency, repair, return) ka common page.
-// Abhi isme lines aur dispatch hai; aage ke modules (invoice, demo convert) yahin judenge.
+// The common page for every movement (sale, demo, standby, emergency, repair, return).
+// It holds the lines and dispatches; later modules (invoice, demo convert) hook in here.
 export default function MovementPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
@@ -103,6 +103,7 @@ export default function MovementPage() {
 
       <div className="card">
         <h2 className="border-b px-5 py-3 font-semibold">Items</h2>
+        <div className="overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>
@@ -128,6 +129,7 @@ export default function MovementPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       <MovementDispatches key={m.id} movementId={m.id} autoDeliver={params.get('deliver') === '1'} />

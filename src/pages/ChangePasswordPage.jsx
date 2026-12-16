@@ -12,7 +12,7 @@ import FormField from '../componenets/ui/FormField'
 const schema = z
   .object({
     current_password: z.string().min(1, 'Current password is required'),
-    // Backend rule: kam se kam 8 character, ek letter aur ek number
+    // Backend rule: at least 8 characters, one letter and one number
     password: z
       .string()
       .min(8, 'New password must be at least 8 characters')
@@ -33,7 +33,7 @@ export default function ChangePasswordPage() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [success, setSuccess] = useState('')
-  // Admin ka diya password hai: pehle apna password rakhna zaroori
+  // The password was set by an admin: the user must set their own first
   const mustChange = useSelector((state) => state.auth.user?.must_change_password)
 
   const {
@@ -48,7 +48,7 @@ export default function ChangePasswordPage() {
     setSuccess('')
     try {
       const message = await dispatch(changePassword(values)).unwrap()
-      // Dono case mein kaam ke baad dashboard par
+      // Either way, to the dashboard when done
       toast.success(mustChange ? 'Password set. Welcome!' : message || 'Your password was changed.')
       reset()   // password fields saaf
       navigate('/', { replace: true })
@@ -103,7 +103,7 @@ export default function ChangePasswordPage() {
         />
 
         <div className="flex justify-end gap-2">
-          {/* Pehli baar wala password badalna zaroori hai, isliye tab Cancel nahi */}
+          {/* The first password must be changed, so no Cancel then */}
           {!mustChange && (
             <button type="button" onClick={() => navigate(-1)} disabled={isSubmitting} className="btn btn-secondary">
               Cancel

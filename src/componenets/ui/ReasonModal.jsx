@@ -3,7 +3,7 @@ import useFocusFirstError from '../../hooks/useFocusFirstError'
 import Modal from './Modal'
 
 /**
- * "Reason likho" wala chhota modal (cancel, close...). onSubmit(text) promise de; error par uska message dikhta hai.
+ * Small "write a reason" modal (cancel, close...). onSubmit(text) returns a promise; on error its message shows.
  * minLength 0 = reason optional.
  */
 export default function ReasonModal({ title, intro, label = 'Reason', confirmText, cancelText = 'Back', danger = false, minLength = 5, onSubmit, onClose }) {

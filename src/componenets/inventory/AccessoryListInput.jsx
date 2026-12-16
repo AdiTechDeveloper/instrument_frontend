@@ -1,8 +1,8 @@
 import { Plus, X } from 'lucide-react'
 
 /**
- * Customer ki machine ke saath aayi cheezein (power cable, pedal, cover...): naam + qty ki list.
- * Machine ke saath vendor jaati hain aur wapas customer ko; challan par chhapti hain. Stock se kuch nahi hota.
+ * Items that came with the customer's machine (power cable, pedal, cover...): a list of name + qty.
+ * They go to the vendor with the machine and back to the customer; printed on the challan. Stock is not touched.
  * value: [{ key, name, qty }]
  */
 export default function AccessoryListInput({ value, onChange, label = 'Accessories with the machine (optional)' }) {

@@ -18,7 +18,7 @@ export default function FormField({
   const timer = useRef(null)
 
   const cfg = typeof filter === 'string' ? filters[filter] : (filter ?? null)
-  // Phone jaise filter apni lambai khud kaatte hain (paste "+91 98765 43210" bhi chale), isliye input pe maxLength nahi
+  // Filters such as phone cut their own length (so pasting "+91 98765 43210" works), hence no maxLength on the input
   const limit = cfg?.max ?? maxLength
   const isPassword = type === 'password'
 
@@ -39,7 +39,7 @@ export default function FormField({
       try {
         el.setSelectionRange(caret, caret)
       } catch {
-        /* kuch input types mein cursor set nahi hota */
+        /* some input types do not support setting the cursor */
       }
       flash(cfg.message)
     } else if (limit && clean.length >= limit) {

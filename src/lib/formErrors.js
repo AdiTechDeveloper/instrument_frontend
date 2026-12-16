@@ -1,4 +1,4 @@
-// Laravel ke 422 errors ko react-hook-form ke fields mein daalta hai, aur pehli galat field par cursor le jaata hai.
+// Puts Laravel 422 errors into react-hook-form fields and moves the cursor to the first invalid field.
 // payload = { message, errors: { email: ['...'] } }
 export function applyServerErrors(payload, setError) {
   const fieldErrors = payload?.errors

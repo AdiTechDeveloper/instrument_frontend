@@ -13,7 +13,7 @@ export const hospitalsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    // Doctors ke form mein kaam aayega
+    // Used in the doctor form
     getHospitalOptions: build.query({
       query: () => ({ url: '/hospitals/options' }),
       providesTags: [LIST],

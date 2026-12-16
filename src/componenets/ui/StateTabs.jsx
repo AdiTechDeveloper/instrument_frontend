@@ -1,4 +1,4 @@
-// List pages ke upar ke tabs (Active / Overdue / Closed ...). value '' = All.
+// Tabs above list pages (Active / Overdue / Closed ...). value '' = All.
 export default function StateTabs({ tabs, value, onChange }) {
   return (
     <div className="mb-3 flex flex-wrap gap-1 border-b">

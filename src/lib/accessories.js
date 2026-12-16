@@ -1,7 +1,7 @@
-// Accessories ke helpers (forms aur pages dono use karte hain)
+// Accessory helpers (used by forms and pages)
 
-/** Stock accessories form check: har line mein accessory aur 1+ qty, do baar nahi. Returns errors object. */
-export function checkStockAccessories(lines, field = 'accessories') {
+/** Stock accessories form check: each line needs an accessory and qty 1+, no duplicates (withPrice: a price too). Returns an errors object. */
+export function checkStockAccessories(lines, field = 'accessories', withPrice = false) {
   const e = {}
   const seen = new Set()
   lines.forEach((a, i) => {
@@ -10,16 +10,18 @@ export function checkStockAccessories(lines, field = 'accessories') {
     seen.add(String(a.product_id))
     const q = Number(a.qty)
     if (!Number.isInteger(q) || q < 1) e[`${field}.${i}.qty`] = 'Enter 1 or more'
+    if (withPrice && !/^\d+(\.\d{1,2})?$/.test(a.unit_price ?? '')) e[`${field}.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
   })
   return e
 }
 
 /** Stock accessories: API body */
-export const stockAccessoriesBody = (lines) => lines.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty) }))
+export const stockAccessoriesBody = (lines, withPrice = false) =>
+  lines.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), ...(withPrice ? { unit_price: a.unit_price } : {}) }))
 
-/** Customer ki machine ke saath wali list: khaali naam hata ke API body */
+/** The list that came with the customer's machine: API body without empty names */
 export const accessoryListBody = (rows) =>
   rows.filter((a) => a.name.trim()).map((a) => ({ name: a.name.trim(), qty: Math.max(1, Number(a.qty) || 1) }))
 
-/** Dikhane ke liye: "Power cable x1, Pedal x2" */
+/** For display: "Power cable x1, Pedal x2" */
 export const accessoryText = (list) => (list ?? []).map((a) => `${a.name} x${a.qty}`).join(', ')
