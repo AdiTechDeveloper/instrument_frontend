@@ -141,6 +141,9 @@ export default function StandbyDetailPage() {
   }
   const a = c.customer_unit
   const openMoves = c.chain.filter((m) => m.status === 'open')
+  // Units given but still with us (reserved / on the way) are not "at the hospital" yet.
+  const atHospital = c.out_units.filter((u) => u.status?.value === 'on_standby')
+  const notDelivered = c.out_units.filter((u) => u.status?.value !== 'on_standby')
 
   return (
     <div className="space-y-4">
@@ -154,7 +157,11 @@ export default function StandbyDetailPage() {
           <p className="text-sm text-slate-600">{c.hospital?.name}{c.doctor ? ` · ${c.doctor.name}` : ''} · opened {formatDate(c.opened_at)}{c.closed_at ? ` · closed ${formatDate(c.closed_at)}` : ''}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {c.can.give && <button onClick={() => setModal('give')} className="btn btn-primary"><Send size={16} /> Give standby units</button>}
+          {(c.can.give || (c.give_blocker && can('standby.update'))) && (
+            <button onClick={() => setModal('give')} disabled={!c.can.give} title={c.give_blocker ?? ''} className="btn btn-primary">
+              <Send size={16} /> {c.chain.length > 0 ? 'Give more standby units' : 'Give standby units'}
+            </button>
+          )}
           {c.can.replace && <button onClick={() => setModal('replace')} className="btn btn-secondary"><Repeat size={16} /> Replace (unit failed)</button>}
           {c.status === 'open' && can('standby.update') && (
             <button onClick={() => setModal('close')} disabled={!c.can.close} title={c.close_blocker ?? ''} className="btn btn-secondary">
@@ -164,6 +171,7 @@ export default function StandbyDetailPage() {
         </div>
       </div>
       {c.status === 'open' && c.close_blocker && <p className="text-sm text-slate-500">To close: {c.close_blocker}</p>}
+      {c.status === 'open' && c.give_blocker && can('standby.update') && <p className="text-sm text-slate-500">To give more: {c.give_blocker}</p>}
       {c.status === 'open' && c.outcome !== 'kept' && !c.can.replace && c.out_units.some((u) => u.status?.value !== 'on_standby') && (
         <p className="text-sm text-slate-500">Replace (unit failed) is possible once every standby unit has reached the hospital.</p>
       )}
@@ -238,7 +246,10 @@ export default function StandbyDetailPage() {
         <div className="card p-5 text-sm">
           <h2 className="mb-2 font-semibold">Standby chain</h2>
           {c.chain.length === 0 && <p className="text-slate-500">No standby unit given yet.</p>}
-          {c.out_units.length > 0 && <p className="mb-2 text-xs text-slate-500">Out with the hospital now: {c.out_units.map((u) => u.serial_no).join(', ')}</p>}
+          {atHospital.length > 0 && <p className="mb-2 text-xs text-slate-500">At the hospital now: {atHospital.map((u) => u.serial_no).join(', ')}</p>}
+          {notDelivered.length > 0 && (
+            <p className="mb-2 text-xs text-amber-700">Not delivered yet: {notDelivered.map((u) => u.serial_no).join(', ')}. Use Deliver below.</p>
+          )}
           {c.out_accessories?.length > 0 && (
             <p className="mb-2 text-xs text-slate-500">Accessories out: {c.out_accessories.map((x) => `${x.product} x${x.pending}`).join(', ')}</p>
           )}

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Link } from 'react-router-dom'
-import { Camera, CheckCircle2, KeyRound, MapPin, Phone, ScanLine } from 'lucide-react'
+import { Camera, CheckCircle2, KeyRound, MapPin, Phone, ScanLine, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import Modal from '../ui/Modal'
+import SendProofModal from './SendProofModal'
 import { phoneDigits } from '../../lib/inputFilters'
 import UnitStatusBadge from '../inventory/UnitStatusBadge'
 import { formatDateTime } from '../../lib/download'
@@ -79,7 +80,7 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
  */
 export default function DispatchCard({ dispatch: d, mobile = false, showMovementLink = false }) {
   const [code, setCode] = useState('')
-  const [modal, setModal] = useState(null) // 'override' | 'cancel' | 'delivered'
+  const [modal, setModal] = useState(null) // 'override' | 'cancel' | 'delivered' | 'send_proof'
   const hasNumbers = Boolean(d.otp_phone_1 || d.otp_phone_2)
   const [otherOn, setOtherOn] = useState(false)
   const [otherPhone, setOtherPhone] = useState('')
@@ -376,14 +377,30 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       {d.status === 'cancelled' && d.cancel_reason && <div className="text-xs text-slate-500">Reason: {d.cancel_reason}</div>}
 
       {d.proofs?.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {d.proofs.map((p) => (
-            <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border">
-              <img src={p.url} alt="Proof" className="h-full w-full object-cover" loading="lazy" />
-            </a>
-          ))}
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {d.proofs.map((p) => (
+              <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border">
+                <img src={p.url} alt="Proof" className="h-full w-full object-cover" loading="lazy" />
+              </a>
+            ))}
+          </div>
+          {(d.can.send_proof || d.proof_sent) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {d.can.send_proof && (
+                <button type="button" onClick={() => setModal('send_proof')} className={`${btn} btn-secondary inline-flex items-center gap-1.5`}>
+                  <Send size={14} aria-hidden /> {d.proof_sent ? 'Send proof again' : 'Send proof to customer'}
+                </button>
+              )}
+              {d.proof_sent && (
+                <span className="text-xs text-slate-500">Proof sent {formatDateTime(d.proof_sent.at)} to {d.proof_sent.to.join(', ')}</span>
+              )}
+            </div>
+          )}
         </div>
       )}
+
+      {modal === 'send_proof' && <SendProofModal dispatch={d} onClose={() => setModal(null)} />}
 
       {modal === 'override' && (
         <ReasonModal

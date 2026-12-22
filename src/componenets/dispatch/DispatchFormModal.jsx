@@ -20,7 +20,7 @@ function FieldError({ error }) {
 /**
  * New delivery or pickup. Pass movementId (for any movement) or unitId (pickup of a machine the customer has:
  * the backend creates the "return" movement itself).
- * In-house: a staff member must be assigned. Rapido / porter / courier / other: tracking ref + at least one proof photo.
+ * In-house: a staff member must be assigned. Porter / courier / other (with its name): tracking ref + at least one proof photo.
  */
 export default function DispatchFormModal(props) {
   const { movementId, unitId, direction, title, onClose } = props
@@ -54,6 +54,7 @@ function DispatchForm({
   const [channel, setChannel] = useState('in_house')
   const [assignee, setAssignee] = useState('')
   const [trackingRef, setTrackingRef] = useState('')
+  const [channelName, setChannelName] = useState('')
   // Hospital OT contact + doctor numbers prefilled (can be changed)
   const [phone1, setPhone1] = useState(phoneDigits(defaults.data?.otp_phone_1))
   const [phone2, setPhone2] = useState(phoneDigits(defaults.data?.otp_phone_2))
@@ -85,6 +86,7 @@ function DispatchForm({
     ev.preventDefault()
     const e = {}
     if (inHouse && !assignee) e.assigned_user_id = 'Assign a staff member.'
+    if (channel === 'other' && !channelName.trim()) e.channel_name = 'Enter the name of the channel (for example the cargo or transport company).'
     if (!inHouse && !trackingRef.trim()) e.tracking_ref = 'Enter the booking / tracking reference.'
     if (!inHouse && proofs.length === 0) e.proofs = 'Upload at least one proof photo (booking screenshot or receipt).'
     if (withOtp) {
@@ -102,6 +104,7 @@ function DispatchForm({
     if (unitId) fd.append('unit_id', unitId)
     fd.append('direction', direction)
     fd.append('channel', channel)
+    if (channel === 'other') fd.append('channel_name', channelName.trim())
     if (inHouse) fd.append('assigned_user_id', assignee)
     if (trackingRef.trim()) fd.append('tracking_ref', trackingRef.trim())
     if (withOtp && phone1.trim()) fd.append('otp_phone_1', phone1.trim())
@@ -184,6 +187,21 @@ function DispatchForm({
             ))}
           </select>
         </div>
+
+        {channel === 'other' && (
+          <div>
+            <label htmlFor="dispatch-channel-name" className="label mb-1.5 block">Which channel?</label>
+            <input
+              id="dispatch-channel-name"
+              value={channelName}
+              onChange={(e) => setChannelName(e.target.value)}
+              maxLength={60}
+              placeholder="e.g. Shree Cargo, bus parcel, transport name"
+              className={`input ${errors.channel_name ? 'input-error' : ''}`}
+            />
+            <FieldError error={errors.channel_name} />
+          </div>
+        )}
 
         {inHouse ? (
           <div>

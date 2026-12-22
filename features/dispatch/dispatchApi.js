@@ -61,6 +61,11 @@ export const dispatchApi = baseApi.injectEndpoints({
       query: ({ id, formData }) => ({ url: `/dispatches/${id}/proofs`, method: 'post', data: formData }),
       invalidatesTags: AFTER_ACTION,
     }),
+    // Booking proof (porter / courier / other) to the customer on WhatsApp: phones = 10-digit numbers
+    sendDispatchProof: build.mutation({
+      query: ({ id, phones }) => ({ url: `/dispatches/${id}/send-proof`, method: 'post', data: { phones } }),
+      invalidatesTags: AFTER_ACTION,
+    }),
     generateOtp: build.mutation({
       // phone: to send the OTP to another number (empty = the dispatch numbers)
       query: ({ id, phone }) => ({ url: `/dispatches/${id}/otp`, method: 'post', data: phone ? { phone } : {} }),
@@ -123,6 +128,7 @@ export const {
   useCreateDispatchMutation,
   useCancelDispatchMutation,
   useUploadProofsMutation,
+  useSendDispatchProofMutation,
   useGenerateOtpMutation,
   useVerifyOtpMutation,
   useOverrideDispatchMutation,

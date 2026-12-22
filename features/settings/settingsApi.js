@@ -13,7 +13,7 @@ export const settingsApi = baseApi.injectEndpoints({
       invalidatesTags: ['Setting'],
     }),
 
-    // in_house, rapido, porter, courier, other. A fixed list, so cached for a day.
+    // in_house, porter, courier, other (old dispatches may still show Rapido). A fixed list, so cached for a day.
     getDeliveryChannels: build.query({
       query: () => ({ url: '/delivery-channels' }),
       keepUnusedDataFor: 86400,
