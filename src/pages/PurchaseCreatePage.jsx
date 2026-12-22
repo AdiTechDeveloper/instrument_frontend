@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
 import useFocusFirstError from '../hooks/useFocusFirstError'
+import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { useCreatePurchaseMutation, useGetProductOptionsQuery } from '../../features/inventory/inventoryApi'
 import { useGetManufacturerOptionsQuery } from '../../features/manufacturers/manufacturersApi'
 import { money } from '../lib/download'
@@ -32,12 +33,29 @@ export default function PurchaseCreatePage() {
   const { can } = usePermission()
   const showCost = can('prices.view')
 
-  const [manufacturerId, setManufacturerId] = useState('')
-  const [invoiceNo, setInvoiceNo] = useState('')
-  const [invoiceDate, setInvoiceDate] = useState(today())
-  const [notes, setNotes] = useState('')
-  const [lines, setLines] = useState([newLine()])
+  // "+ Add new" manufacturer / product: the form is saved and comes back as it was, with the new one chosen
+  const { draft, picked } = useDraft('purchase-create')
+  const [manufacturerId, setManufacturerId] = useState(draft?.manufacturerId ?? '')
+  const [invoiceNo, setInvoiceNo] = useState(draft?.invoiceNo ?? '')
+  const [invoiceDate, setInvoiceDate] = useState(draft?.invoiceDate ?? today())
+  const [notes, setNotes] = useState(draft?.notes ?? '')
+  const [lines, setLines] = useState(() => {
+    if (!draft) return [newLine()]
+    // A new manufacturer: the old lines held another manufacturer's products
+    if (picked?.field === 'manufacturerId') return [newLine()]
+    // A new product on a line: start that line fresh
+    const m = picked?.field.match(/^lines\.(\d+)\.product_id$/)
+    if (m) return draft.lines.map((l, j) => (j === Number(m[1]) ? { ...l, serials: [newSerial()], qty: '1' } : l))
+    return draft.lines
+  })
   const [errors, setErrors] = useState({})
+  const { newOption, onSelect } = useAddNew('purchase-create', () => ({
+    manufacturerId,
+    invoiceNo,
+    invoiceDate,
+    notes,
+    lines,
+  }))
   useFocusFirstError(errors)
 
   const { data: manufacturers } = useGetManufacturerOptionsQuery()
@@ -184,7 +202,8 @@ export default function PurchaseCreatePage() {
         <div className="card grid gap-4 p-5 sm:grid-cols-3">
           <div>
             <label className="label mb-1.5 block">Manufacturer</label>
-            <select value={manufacturerId} onChange={(e) => changeManufacturer(e.target.value)} className={`input ${errors.manufacturer_id ? 'input-error' : ''}`}>
+            <select value={manufacturerId} onChange={onSelect('manufacturer', 'manufacturerId', changeManufacturer)} className={`input ${errors.manufacturer_id ? 'input-error' : ''}`}>
+              {newOption('manufacturer')}
               <option value="">Choose manufacturer</option>
               {activeManufacturers.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
@@ -225,9 +244,10 @@ export default function PurchaseCreatePage() {
                     <select
                       value={l.product_id}
                       disabled={!manufacturerId}
-                      onChange={(e) => patchLine(i, { product_id: e.target.value, serials: [newSerial()], qty: '1' })}
+                      onChange={onSelect('product', `lines.${i}.product_id`, (v) => patchLine(i, { product_id: v, serials: [newSerial()], qty: '1' }), { manufacturer_id: manufacturerId })}
                       className={`input ${errors[`items.${i}.product_id`] ? 'input-error' : ''}`}
                     >
+                      {newOption('product')}
                       <option value="">{manufacturerId ? (products.length ? 'Select product' : 'No active products of this manufacturer') : 'Choose manufacturer first'}</option>
                       {products.map((p) => (
                         <option key={p.value} value={p.value}>{p.label} {p.type === 'batch' ? '(qty)' : ''}</option>

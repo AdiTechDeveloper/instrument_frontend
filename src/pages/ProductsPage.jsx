@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
+import { useCreateLink, usePeekDraft } from '../hooks/useAddNew'
 import useDebounce from '../hooks/useDebounce'
 import { useGetManufacturerOptionsQuery } from '../../features/manufacturers/manufacturersApi'
 import { useGetCategoryOptionsQuery } from '../../features/categories/categoriesApi'
@@ -43,7 +44,11 @@ export default function ProductsPage() {
     setFilters({ ...EMPTY_FILTERS, search: urlQ })
     setPage(1)
   }
-  const [formModal, setFormModal] = useState(null)
+  // Opened from another form's "+ Add new" (?new=1&for=...): the Add form opens straight away
+  const link = useCreateLink('products.create')
+  // Back from creating something for this page's own form: reopen that form as it was
+  const draft = usePeekDraft('product-form')
+  const [formModal, setFormModal] = useState(() => (link.open ? { viaLink: true } : draft ? { product: draft.product ?? undefined } : null)) // null = closed, {} = new, { product } = edit
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const debouncedSearch = useDebounce(filters.search, 400)
@@ -307,7 +312,11 @@ export default function ProductsPage() {
         <ProductFormModal
           key={formModal.product?.id ?? 'new'}
           product={formModal.product}
-          onClose={() => setFormModal(null)}
+          initial={formModal.viaLink ? link.prefill : undefined}
+          onClose={(created) => {
+            setFormModal(null)
+            if (formModal.viaLink) link.finish(created)
+          }}
         />
       )}
 

@@ -114,11 +114,21 @@ export default function RepairsPage() {
                   </td>
                   <td className="px-4 py-3">{r.hospital?.name}</td>
                   <td className="px-4 py-3">
-                    <div className="font-mono">{r.unit?.serial_no}</div>
-                    <div className="text-xs text-slate-500">{r.unit?.product}</div>
+                    {r.unit ? (
+                      <>
+                        <div className="font-mono">{r.unit.serial_no}</div>
+                        <div className="text-xs text-slate-500">{r.unit.product}</div>
+                      </>
+                    ) : (
+                      // Booked before we knew the machine
+                      <div className="text-xs text-slate-500">{[r.machines?.[0]?.product, r.machines?.[0]?.description].filter(Boolean).join(' · ')}</div>
+                    )}
+                    {r.machines?.length > 1 && <div className="text-xs text-slate-500">+{r.machines.length - 1} more</div>}
                   </td>
                   <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={r.problem}>{r.problem}</td>
-                  <td className="px-4 py-3"><UnitStatusBadge status={r.unit?.status} /></td>
+                  <td className="px-4 py-3">
+                    {r.unit ? <UnitStatusBadge status={r.unit.status} /> : r.status === 'open' && <span className="badge bg-amber-50 text-amber-700">To identify</span>}
+                  </td>
                   <td className="px-4 py-3">
                     {r.standby_needed ? <span className="badge bg-amber-50 text-amber-700">Needed</span> : <span className="text-slate-400">-</span>}
                   </td>

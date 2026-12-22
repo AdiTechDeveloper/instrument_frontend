@@ -74,6 +74,7 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
  * - Delivery to a hospital: OTP (to the dispatch numbers, or a number typed in "Other number").
  * - Delivery to a vendor: no OTP; "Mark delivered" (in-house: handed over; others: after confirming by phone).
  * - Pickup: by scanning the label (Scan page). OTP only when the label is torn. Courier / porter: office "Mark collected".
+ * - Repair pickup (customer's machine): no OTP. Scan what has our label; "Mark collected" for machines not known yet.
  * mobile = big buttons and the hospital's address / phone for the My jobs page.
  */
 export default function DispatchCard({ dispatch: d, mobile = false, showMovementLink = false }) {
@@ -196,7 +197,26 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         </ul>
       )}
 
-      {(d.otp_phone_1 || d.otp_phone_2) && (
+      {m?.to_identify?.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {m.to_identify.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2">
+              <span className="badge bg-amber-50 text-amber-700">No label yet</span>
+              <span className="text-slate-600">{[i.product, i.description].filter(Boolean).join(' · ') || 'Machine'}</span>
+              {i.collected && <span className="badge badge-gray">Collected</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {d.repair_pickup && active && (
+        <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-800">
+          No OTP for a repair pickup. {d.can.scan_collect ? 'Scan the machines that have our label, or tick' : 'Tick'} &ldquo;Mark collected&rdquo;
+          {m?.to_identify?.length ? ' once the machines without a label are in hand.' : ' once everything is in hand.'}
+        </p>
+      )}
+
+      {(d.otp_phone_1 || d.otp_phone_2) && !d.repair_pickup && (
         <div className="text-xs text-slate-500">OTP to: {[d.otp_phone_1, d.otp_phone_2].filter(Boolean).join(', ')}</div>
       )}
 
@@ -314,7 +334,7 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
                 disabled={collectState.isLoading}
                 className={`${btn} btn-secondary`}
               >
-                {collectState.isLoading ? 'Saving...' : 'Mark collected (no scan)'}
+                {collectState.isLoading ? 'Saving...' : d.repair_pickup ? 'Mark collected' : 'Mark collected (no scan)'}
               </button>
             )}
           </div>

@@ -226,6 +226,14 @@ export default function StandbyDetailPage() {
               {c.repair && <Link to={`/repairs/${c.repair.id}`} className="link-action">Repair #{c.repair.id} ({c.repair.status}) →</Link>}
             </>
           )}
+          {!a && c.machine_to_identify && (
+            <>
+              <span className="badge bg-amber-50 text-amber-700">Not identified yet</span>
+              <div>{[c.machine_to_identify.product, c.machine_to_identify.description].filter(Boolean).join(' · ')}</div>
+              <p className="text-xs text-slate-500">Booked before we knew the machine. Identify it on its repair job when it reaches the office.</p>
+              {c.repair && <Link to={`/repairs/${c.repair.id}`} className="link-action">Repair #{c.repair.id} ({c.repair.status}) →</Link>}
+            </>
+          )}
         </div>
         <div className="card p-5 text-sm">
           <h2 className="mb-2 font-semibold">Standby chain</h2>

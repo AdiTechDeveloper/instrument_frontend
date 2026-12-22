@@ -88,8 +88,11 @@ export default function VendorFormModal({ vendor, onClose }) {
         await updateVendor({ id: vendor.id, ...values }).unwrap()
         toast.success('Vendor updated.')
       } else {
-        await createVendor(values).unwrap()
+        const res = await createVendor(values).unwrap()
         toast.success('Vendor created.')
+        // The new record goes back to a form that asked for it ("+ Add new" in a dropdown)
+        onClose(res.data)
+        return
       }
       onClose()
     } catch (err) {

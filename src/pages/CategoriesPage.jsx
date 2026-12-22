@@ -5,6 +5,7 @@ import {
   useDeleteCategoryMutation,
 } from '../../features/categories/categoriesApi'
 import usePermission from '../hooks/usePermission'
+import { useCreateLink } from '../hooks/useAddNew'
 import useDebounce from '../hooks/useDebounce'
 import Pagination from '../componenets/ui/Pagination'
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
@@ -21,7 +22,9 @@ export default function CategoriesPage() {
   const [search, setSearch] = useState('')
   const [direction, setDirection] = useState('asc')
   const [page, setPage] = useState(1)
-  const [formModal, setFormModal] = useState(null)
+  // Opened from another form's "+ Add new" (?new=1&for=...): the Add form opens straight away
+  const link = useCreateLink('categories.create')
+  const [formModal, setFormModal] = useState(() => (link.open ? { viaLink: true } : null)) // null = closed, {} = new, { category } = edit
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const debouncedSearch = useDebounce(search, 400)
@@ -166,7 +169,10 @@ export default function CategoriesPage() {
         <CategoryFormModal
           key={formModal.category?.id ?? 'new'}
           category={formModal.category}
-          onClose={() => setFormModal(null)}
+          onClose={(created) => {
+            setFormModal(null)
+            if (formModal.viaLink) link.finish(created)
+          }}
         />
       )}
 

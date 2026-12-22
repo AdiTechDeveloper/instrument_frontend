@@ -11,6 +11,7 @@ import FormCheckbox from '../ui/FormCheckbox'
 import { mobileField, optionalEmail, optionalString, requiredString } from '../../lib/validators'
 import { phoneDigits } from '../../lib/inputFilters'
 import Modal from '../ui/Modal'
+import useAddNew, { useDraft } from '../../hooks/useAddNew'
 
 
 const schema = z.object({
@@ -34,7 +35,8 @@ const getHospitalIds = (doctor) =>
   (doctor?.hospitals?.map((h) => h.id) ?? doctor?.hospital_ids ?? []).map(Number)
 
 // Outer component: waits until the hospital list has loaded
-export default function DoctorFormModal({ doctor, onClose }) {
+// initial: values for a new doctor (e.g. the hospital when added from a sale)
+export default function DoctorFormModal({ doctor, initial, onClose }) {
   const isEdit = Boolean(doctor)
   const { data, isLoading, isError } = useGetHospitalOptionsQuery()
 
@@ -48,24 +50,31 @@ export default function DoctorFormModal({ doctor, onClose }) {
     )
   }
 
-  return <DoctorForm doctor={doctor} hospitalOptions={data?.data ?? []} onClose={onClose} />
+  return <DoctorForm doctor={doctor} initial={initial} hospitalOptions={data?.data ?? []} onClose={onClose} />
 }
 
-function DoctorForm({ doctor, hospitalOptions, onClose }) {
+function DoctorForm({ doctor, initial, hospitalOptions, onClose }) {
   const isEdit = Boolean(doctor)
 
   const [createDoctor] = useCreateDoctorMutation()
   const [updateDoctor] = useUpdateDoctorMutation()
+
+  // "+ Add new hospital": the Doctors page reopens this form from the draft, with the new hospital ticked
+  const { draft, picked } = useDraft('doctor-form')
+  const restoredForm = draft
+    ? { ...draft.form, hospital_ids: [...new Set([...draft.form.hospital_ids, ...(picked ? [Number(picked.id)] : [])])] }
+    : null
 
   const {
     register,
     control,
     handleSubmit,
     setError,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: {
+    defaultValues: restoredForm ?? {
       name: doctor?.name ?? '',
       speciality: doctor?.speciality ?? '',
       registration_no: doctor?.registration_no ?? '',
@@ -73,8 +82,14 @@ function DoctorForm({ doctor, hospitalOptions, onClose }) {
       email: doctor?.email ?? '',
       hospital_ids: getHospitalIds(doctor),
       is_active: doctor?.is_active ?? true,
+      ...initial,
     },
   })
+
+  const { canAdd, addNew } = useAddNew('doctor-form', () => ({
+    doctor: doctor ?? null,
+    form: getValues(),
+  }))
 
   const onSubmit = async (values) => {
     try {
@@ -82,8 +97,11 @@ function DoctorForm({ doctor, hospitalOptions, onClose }) {
         await updateDoctor({ id: doctor.id, ...values }).unwrap()
         toast.success('Doctor updated.')
       } else {
-        await createDoctor(values).unwrap()
+        const res = await createDoctor(values).unwrap()
         toast.success('Doctor created.')
+        // The new record goes back to a form that asked for it ("+ Add new" in a dropdown)
+        onClose(res.data)
+        return
       }
       onClose()
     } catch (err) {
@@ -147,6 +165,11 @@ function DoctorForm({ doctor, hospitalOptions, onClose }) {
             />
           )}
         />
+        {canAdd('hospital') && (
+          <button type="button" onClick={() => addNew('hospital', 'picked_hospital')} className="link-action -mt-2 text-sm">
+            + Add new hospital
+          </button>
+        )}
 
         <FormCheckbox label="Active" registration={register('is_active')} />
 

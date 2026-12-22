@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import usePermission from '../hooks/usePermission'
+import { useCreateLink } from '../hooks/useAddNew'
 import useDebounce from '../hooks/useDebounce'
 import { useDeleteManufacturerMutation, useGetManufacturersQuery } from '../../features/manufacturers/manufacturersApi'
 import Pagination from '../componenets/ui/Pagination'
@@ -20,7 +21,9 @@ export default function ManufacturersPage() {
     const [sort, setSort] = useState('name')
     const [direction, setDirection] = useState('asc')
     const [page, setPage] = useState(1)
-    const [formModal, setFormModal] = useState(null)      // null = closed, {} = new, {manufacturer} = edit
+    // Opened from another form's "+ Add new" (?new=1&for=...): the Add form opens straight away
+    const link = useCreateLink('manufacturers.create')
+    const [formModal, setFormModal] = useState(() => (link.open ? { viaLink: true } : null)) // null = closed, {} = new, { manufacturer } = edit
     const [deleteTarget, setDeleteTarget] = useState(null)
     const [deleteManufacturer, { isLoading: isDeleting }] = useDeleteManufacturerMutation()
 
@@ -177,7 +180,10 @@ export default function ManufacturersPage() {
                 <ManufacturerFormModal
                     key={formModal.manufacturer?.id ?? 'new'}
                     manufacturer={formModal.manufacturer}
-                    onClose={() => setFormModal(null)}
+                    onClose={(created) => {
+                      setFormModal(null)
+                      if (formModal.viaLink) link.finish(created)
+                    }}
                 />
             )}
 

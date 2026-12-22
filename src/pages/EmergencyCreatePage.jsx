@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import useFocusFirstError from '../hooks/useFocusFirstError'
+import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -17,15 +18,28 @@ const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</
 // Emergency: a free loan, no bill (delivery challan only). Overdue alert to the team after the expected return.
 export default function EmergencyCreatePage() {
   const navigate = useNavigate()
-  const [hospitalId, setHospitalId] = useState('')
-  const [doctorId, setDoctorId] = useState('')
-  const [reason, setReason] = useState('')
-  const [expected, setExpected] = useState('')
-  const [urgent, setUrgent] = useState(true)
-  const [notes, setNotes] = useState('')
-  const [units, setUnits] = useState([])
-  const [accessories, setAccessories] = useState([]) // { key, product_id, qty }
+  // "+ Add new" hospital / doctor: the form is saved and comes back as it was, with the new one chosen
+  const { draft, picked } = useDraft('emergency-create')
+  const [hospitalId, setHospitalId] = useState(draft?.hospitalId ?? '')
+  // A new hospital has no doctor chosen yet
+  const [doctorId, setDoctorId] = useState(picked?.field === 'hospitalId' ? '' : (draft?.doctorId ?? ''))
+  const [reason, setReason] = useState(draft?.reason ?? '')
+  const [expected, setExpected] = useState(draft?.expected ?? '')
+  const [urgent, setUrgent] = useState(draft?.urgent ?? true)
+  const [notes, setNotes] = useState(draft?.notes ?? '')
+  const [units, setUnits] = useState(draft?.units ?? [])
+  const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty }
   const [errors, setErrors] = useState({})
+  const { newOption, onSelect } = useAddNew('emergency-create', () => ({
+    hospitalId,
+    doctorId,
+    reason,
+    expected,
+    urgent,
+    notes,
+    units,
+    accessories,
+  }))
   useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
@@ -76,7 +90,8 @@ export default function EmergencyCreatePage() {
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Hospital</label>
-            <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setDoctorId(''))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
+            <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
+              {newOption('hospital')}
               <option value="">Select hospital</option>
               {activeHospitals.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
             </select>
@@ -84,7 +99,8 @@ export default function EmergencyCreatePage() {
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)} disabled={!hospitalId} className="input">
+            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
+              {newOption('doctor')}
               <option value="">{hospitalId ? 'No doctor' : 'Select a hospital first'}</option>
               {(doctors?.data ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>

@@ -68,6 +68,9 @@ export default function ManufacturerFormModal({ manufacturer, onClose }) {
       } else {
         const res = await createManufacturer(values).unwrap()
         toast.success(`Manufacturer created. Short code: ${res.data.short_code}`)
+        // The new record goes back to a form that asked for it ("+ Add new" in a dropdown)
+        onClose(res.data)
+        return
       }
       onClose()
     } catch (err) {

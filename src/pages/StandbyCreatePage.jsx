@@ -51,7 +51,8 @@ export default function StandbyCreatePage() {
     const ms = r.machines ?? (r.unit ? [r.unit] : [])
     const first = ms[0]
     const more = ms.length > 1 ? ` +${ms.length - 1} more` : ''
-    return `#${r.id} · ${r.hospital?.name ?? ''} · ${first?.serial_no ?? ''} (${first?.product ?? ''})${more}${r.standby_needed ? ' · standby needed' : ''}`
+    const what = first?.to_identify ? `to identify (${first.product ?? first.description ?? ''})` : `${first?.serial_no ?? ''} (${first?.product ?? ''})`
+    return `#${r.id} · ${r.hospital?.name ?? ''} · ${what}${more}${r.standby_needed ? ' · standby needed' : ''}`
   }
 
   const onSubmit = async (ev) => {
@@ -67,7 +68,8 @@ export default function StandbyCreatePage() {
     try {
       const res = await openCase({
         repair_movement_id: Number(repairId),
-        ...(machineId ? { customer_unit_id: Number(machineId) } : {}),
+        // The repair line: also works for a machine not identified yet (it gets its unit at the office)
+        ...(machineId ? { repair_item_id: Number(machineId) } : {}),
         standby_unit_ids: standbyUnits.map((u) => u.id),
         accessories: stockAccessoriesBody(accessories),
         expected_return_date: expected || null,
@@ -129,7 +131,11 @@ export default function StandbyCreatePage() {
                 <select value={machineId} onChange={(e) => setMachineId(e.target.value)} className={`input max-w-xl ${errors.customer_unit_id ? 'input-error' : ''}`}>
                   <option value="">Select the machine</option>
                   {repairMachines.map((m) => (
-                    <option key={m.id} value={m.id}>{m.serial_no}{m.mfr_serial_no ? ` / ${m.mfr_serial_no}` : ''} · {m.product}</option>
+                    <option key={m.item_id} value={m.item_id}>
+                      {m.to_identify
+                        ? `Not identified yet · ${[m.product, m.description].filter(Boolean).join(' · ')}`
+                        : `${m.serial_no}${m.mfr_serial_no ? ` / ${m.mfr_serial_no}` : ''} · ${m.product}`}
+                    </option>
                   ))}
                 </select>
               </div>

@@ -39,8 +39,14 @@ export default function DispatchFormModal(props) {
 }
 
 // pickupUnits: units of the movement that can be picked up now. With more than 1 you can choose (partial return).
-// noOtp: no OTP for a repair vendor (deliver or pickup), so the OTP number boxes are hidden
-function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated, defaults, pickupUnits = [], noOtp = false }) {
+// noOtp: no OTP for a repair vendor (deliver or pickup) or a repair pickup, so the OTP number boxes are hidden
+// repairPickup: customer's machines for repair; toIdentify: its machines not known yet (collected with a tick);
+// standbyToDeliver: the job's standby units that can go out in the same trip (that delivery needs the OTP)
+// failedToPickup: replacement standby delivery: the failed units that can come back in the same trip
+function DispatchForm({
+  movementId, unitId, direction, title, onClose, onCreated, defaults,
+  pickupUnits = [], noOtp = false, repairPickup = false, toIdentify = [], standbyToDeliver = [], failedToPickup = [],
+}) {
   const { data: channels } = useGetDeliveryChannelsQuery()
   const { data: users } = useGetActiveUserOptionsQuery()
   const [createDispatch, { isLoading }] = useCreateDispatchMutation()
@@ -59,8 +65,12 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
   const [chosen, setChosen] = useState(() => pickupUnits.map((u) => u.id))
 
   const inHouse = channel === 'in_house'
-  // Courier / porter pickup: no OTP (the office receives it by scanning)
-  const withOtp = !noOtp && (direction !== 'pickup' || inHouse)
+  const [withStandby, setWithStandby] = useState(standbyToDeliver.length > 0)
+  const standbyTrip = withStandby && standbyToDeliver.length > 0
+  const [withFailed, setWithFailed] = useState(failedToPickup.length > 0)
+  const failedTrip = withFailed && failedToPickup.length > 0
+  // Courier / porter pickup: no OTP (the office receives it by scanning). Standby going in the same trip: OTP numbers for it.
+  const withOtp = (!noOtp && (direction !== 'pickup' || inHouse)) || standbyTrip
 
   const pickFiles = (fileList) => {
     const files = Array.from(fileList ?? [])
@@ -99,10 +109,12 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
     proofs.forEach((f) => fd.append('proofs[]', f))
     // Send only when some units are chosen; all chosen = full pickup
     if (choosable && chosen.length < pickupUnits.length) chosen.forEach((id) => fd.append('unit_ids[]', id))
+    if (standbyTrip) fd.append('with_standby', '1')
+    if (failedTrip) fd.append('with_failed_pickup', '1')
 
     try {
       const res = await createDispatch(fd).unwrap()
-      toast.success(direction === 'deliver' ? 'Delivery created. Unit is out for delivery.' : 'Pickup scheduled.')
+      toast.success(direction === 'deliver' ? (failedTrip ? 'Delivery and pickup of the failed unit scheduled (one trip).' : 'Delivery created. Unit is out for delivery.') : standbyTrip ? 'Pickup and standby delivery scheduled (one trip).' : 'Pickup scheduled.')
       onCreated?.(res.data)
       onClose()
     } catch (err) {
@@ -114,7 +126,7 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
         })
         setErrors(mapped)
         // Errors such as movement / direction do not belong to any field
-        const general = mapped.movement ?? mapped.direction ?? mapped.unit_id
+        const general = mapped.movement ?? mapped.direction ?? mapped.unit_id ?? mapped.with_standby ?? mapped.with_failed_pickup
         if (general) toast.error(general)
       }
     }
@@ -128,6 +140,17 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
             {direction === 'deliver' ? 'To' : 'From'}: <span className="font-medium">{defaults.data.hospital.name}</span>
             {defaults.data.hospital.city ? `, ${defaults.data.hospital.city}` : ''}
           </p>
+        )}
+
+        {toIdentify.length > 0 && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-medium">Also collect (not identified yet, no label):</p>
+            <ul className="mt-1 list-disc pl-5">
+              {toIdentify.map((i) => (
+                <li key={i.id}>{[i.product, i.description].filter(Boolean).join(' · ') || 'Machine'}</li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {choosable && (
@@ -181,13 +204,46 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
           </div>
         )}
 
-        {noOtp ? (
+        {repairPickup && (
           <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-800">
-            {direction === 'pickup'
-              ? 'No OTP for a repair vendor. Collect by scanning the label, or tick "Mark collected" once it is picked up.'
-              : 'No OTP for a repair vendor. After handing it over (in-house) or confirming on the phone (other channels), tick "Mark delivered".'}
+            No OTP for a repair pickup. Staff scan the machines that have our label and tick &ldquo;Mark collected&rdquo; for the rest.
           </p>
-        ) : direction === 'pickup' && !inHouse ? (
+        )}
+        {standbyToDeliver.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={withStandby} onChange={(e) => setWithStandby(e.target.checked)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Deliver the standby in the same trip</span>
+                <span className="block text-xs text-slate-600">
+                  {standbyToDeliver.map((u) => `${u.serial_no} ${u.product ?? ''}`.trim()).join(', ')} · the delivery is confirmed with the customer&rsquo;s OTP.
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+        {failedToPickup.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={withFailed} onChange={(e) => setWithFailed(e.target.checked)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Pick up the failed unit in the same trip</span>
+                <span className="block text-xs text-slate-600">
+                  {failedToPickup.map((u) => `${u.serial_no} ${u.product ?? ''}`.trim()).join(', ')} · collected by scanning its label (no OTP); it goes to repair when it reaches the office.
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+        {noOtp && !standbyTrip ? (
+          repairPickup ? null : (
+            <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-800">
+              {direction === 'pickup'
+                ? 'No OTP for a repair vendor. Collect by scanning the label, or tick "Mark collected" once it is picked up.'
+                : 'No OTP for a repair vendor. After handing it over (in-house) or confirming on the phone (other channels), tick "Mark delivered".'}
+            </p>
+          )
+        ) : direction === 'pickup' && !inHouse && !standbyTrip ? (
           <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-800">
             No OTP and no message to the customer. When the parcel reaches the office, scan each machine on the Scan page and tap
             &ldquo;Received at office&rdquo;.
@@ -195,7 +251,11 @@ function DispatchForm({ movementId, unitId, direction, title, onClose, onCreated
         ) : (
           <div className="space-y-1">
           {direction === 'pickup' && (
-            <p className="text-xs text-slate-500">Pickup is done by scanning the label. These numbers are used only if a label is damaged and an OTP is needed.</p>
+            <p className="text-xs text-slate-500">
+              {standbyTrip
+                ? 'OTP numbers for the standby delivery.'
+                : 'Pickup is done by scanning the label. These numbers are used only if a label is damaged and an OTP is needed.'}
+            </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>

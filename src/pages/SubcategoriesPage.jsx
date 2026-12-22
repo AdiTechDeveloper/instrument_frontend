@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 
 
 import usePermission from '../hooks/usePermission'
+import { useCreateLink, usePeekDraft } from '../hooks/useAddNew'
 import useDebounce from '../hooks/useDebounce'
 import Pagination from '../componenets/ui/Pagination'
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
@@ -20,7 +21,11 @@ export default function SubcategoriesPage() {
   const [categoryId, setCategoryId] = useState('')
   const [direction, setDirection] = useState('asc')
   const [page, setPage] = useState(1)
-  const [formModal, setFormModal] = useState(null)
+  // Opened from another form's "+ Add new" (?new=1&for=...): the Add form opens straight away
+  const link = useCreateLink('subcategories.create')
+  // Back from creating something for this page's own form: reopen that form as it was
+  const draft = usePeekDraft('subcategory-form')
+  const [formModal, setFormModal] = useState(() => (link.open ? { viaLink: true } : draft ? { subcategory: draft.subcategory ?? undefined } : null)) // null = closed, {} = new, { subcategory } = edit
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const debouncedSearch = useDebounce(search, 400)
@@ -188,7 +193,11 @@ export default function SubcategoriesPage() {
         <SubcategoryFormModal
           key={formModal.subcategory?.id ?? 'new'}
           subcategory={formModal.subcategory}
-          onClose={() => setFormModal(null)}
+          initial={formModal.viaLink ? link.prefill : undefined}
+          onClose={(created) => {
+            setFormModal(null)
+            if (formModal.viaLink) link.finish(created)
+          }}
         />
       )}
 

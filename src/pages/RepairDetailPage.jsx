@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { FileDown, LifeBuoy, Printer, Receipt, Truck, Wrench, X } from 'lucide-react'
+import { FileDown, HelpCircle, LifeBuoy, Printer, Receipt, Truck, Wrench, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { useCancelRepairMutation, useGetRepairQuery } from '../../features/inventory/inventoryApi'
@@ -12,6 +12,7 @@ import { formatDate, formatDateTime, openFile } from '../lib/download'
 import usePermission from '../hooks/usePermission'
 import MovementDispatches from '../componenets/dispatch/MovementDispatches'
 import RepairInvoiceModal from '../componenets/inventory/RepairInvoiceModal'
+import IdentifyMachineModal from '../componenets/inventory/IdentifyMachineModal'
 import { money } from '../lib/download'
 import { VENDOR_OUTCOME } from '../lib/service'
 
@@ -21,6 +22,7 @@ export default function RepairDetailPage() {
   const [printing, setPrinting] = useState(false)
   const [invoicing, setInvoicing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [identifying, setIdentifying] = useState(null) // the machine being identified (booked as not known yet)
   const [cancelRepair] = useCancelRepairMutation()
   const [params] = useSearchParams()
   const { can } = usePermission()
@@ -80,8 +82,15 @@ export default function RepairDetailPage() {
       {r.awaiting_pickup && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
           <Truck size={16} />
-          Waiting for our pickup: the machines are still at the hospital. Schedule the pickup below; staff collect by scanning the
-          label, and the office marks them received (then they go under repair).
+          Waiting for our pickup: the machines are still at the hospital. Schedule the pickup below (no OTP): staff scan the
+          machines that have our label and tick “Mark collected” for the rest; the office then receives / identifies them.
+        </div>
+      )}
+      {r.to_identify > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <HelpCircle size={16} />
+          {r.to_identify === 1 ? 'A machine has reached us and is not identified yet.' : `${r.to_identify} machines have reached us and are not identified yet.`}{' '}
+          Use “Identify machine” on it: find it by its serial, or register it with our serial.
         </div>
       )}
       {r.registered_here && (
@@ -105,7 +114,45 @@ export default function RepairDetailPage() {
         </div>
       </div>
 
-      {machines.map((mc) => (
+      {machines.map((mc) => mc.to_identify ? (
+        <div key={mc.item_id} className="card space-y-3 border-amber-200 p-5 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="badge bg-amber-50 text-amber-700">Not identified yet</span>
+                {!mc.done && (
+                  <span className={`badge ${mc.collected ? 'badge-blue' : 'badge-gray'}`}>{mc.collected ? 'Collected' : 'Waiting for pickup'}</span>
+                )}
+                {mc.done && <span className="badge badge-gray">{mc.outcome ?? 'Done'}</span>}
+              </div>
+              <div>{[mc.product, mc.model_number].filter(Boolean).join(' · ') || 'Product not known'}</div>
+              {mc.description && <div className="text-slate-600">{mc.description}</div>}
+            </div>
+            {!mc.done && mc.collected && r.can?.identify && (
+              <button onClick={() => setIdentifying(mc)} className="btn btn-primary btn-sm"><HelpCircle size={14} /> Identify machine</button>
+            )}
+          </div>
+          {!mc.done && !mc.collected && (
+            <p className="text-xs text-slate-500">It has no label yet: on the pickup, staff tick “Mark collected”. Identify it when it reaches the office.</p>
+          )}
+          <div>
+            <span className="font-medium">Complaint: </span>
+            <span className="whitespace-pre-line">{mc.problem}</span>
+          </div>
+          {mc.condition_notes && (
+            <div>
+              <span className="font-medium">Condition at receipt: </span>
+              <span className="whitespace-pre-line">{mc.condition_notes}</span>
+            </div>
+          )}
+          {mc.accessories?.length > 0 && (
+            <div>
+              <span className="font-medium">Came with: </span>
+              {accessoryText(mc.accessories)}
+            </div>
+          )}
+        </div>
+      ) : (
         <div key={mc.item_id} className="card space-y-3 p-5 text-sm">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
@@ -213,6 +260,7 @@ export default function RepairDetailPage() {
       )}
 
       {invoicing && <RepairInvoiceModal repair={r} onClose={() => setInvoicing(false)} />}
+      {identifying && <IdentifyMachineModal repairId={r.id} machine={identifying} onClose={() => setIdentifying(null)} />}
 
       {r.photos?.length > 0 && (
         <div className="card p-5">

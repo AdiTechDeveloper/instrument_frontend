@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import useFocusFirstError from '../hooks/useFocusFirstError'
+import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -48,18 +49,35 @@ function DemoForm({ defaults }) {
   const presets = defaults.duration_presets ?? [7, 10, 15]
   const startPreset = presets.includes(defaults.duration_days)
 
-  const [hospitalId, setHospitalId] = useState('')
-  const [doctorId, setDoctorId] = useState('')
-  const [startDate, setStartDate] = useState(today())
-  const [durationChoice, setDurationChoice] = useState(startPreset ? String(defaults.duration_days) : 'custom')
-  const [customDays, setCustomDays] = useState(startPreset ? '' : String(defaults.duration_days))
-  const [remindBefore, setRemindBefore] = useState(String(defaults.reminder_days_before))
-  const [remindAfter, setRemindAfter] = useState(String(defaults.overdue_after_days ?? 1))
-  const [repeatDays, setRepeatDays] = useState(String(defaults.overdue_repeat_days))
-  const [notes, setNotes] = useState('')
-  const [units, setUnits] = useState([]) // { unit, unit_price }
-  const [accessories, setAccessories] = useState([]) // { key, product_id, qty }
+  // "+ Add new" hospital / doctor: the form is saved and comes back as it was, with the new one chosen
+  const { draft, picked } = useDraft('demo-create')
+
+  const [hospitalId, setHospitalId] = useState(draft?.hospitalId ?? '')
+  // A new hospital has no doctor chosen yet
+  const [doctorId, setDoctorId] = useState(picked?.field === 'hospitalId' ? '' : (draft?.doctorId ?? ''))
+  const [startDate, setStartDate] = useState(draft?.startDate ?? today())
+  const [durationChoice, setDurationChoice] = useState(draft?.durationChoice ?? (startPreset ? String(defaults.duration_days) : 'custom'))
+  const [customDays, setCustomDays] = useState(draft?.customDays ?? (startPreset ? '' : String(defaults.duration_days)))
+  const [remindBefore, setRemindBefore] = useState(draft?.remindBefore ?? String(defaults.reminder_days_before))
+  const [remindAfter, setRemindAfter] = useState(draft?.remindAfter ?? String(defaults.overdue_after_days ?? 1))
+  const [repeatDays, setRepeatDays] = useState(draft?.repeatDays ?? String(defaults.overdue_repeat_days))
+  const [notes, setNotes] = useState(draft?.notes ?? '')
+  const [units, setUnits] = useState(draft?.units ?? []) // { unit, unit_price }
+  const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty }
   const [errors, setErrors] = useState({})
+  const { newOption, onSelect } = useAddNew('demo-create', () => ({
+    hospitalId,
+    doctorId,
+    startDate,
+    durationChoice,
+    customDays,
+    remindBefore,
+    remindAfter,
+    repeatDays,
+    notes,
+    units,
+    accessories,
+  }))
   useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
@@ -152,7 +170,8 @@ function DemoForm({ defaults }) {
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Hospital</label>
-            <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setDoctorId(''))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
+            <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
+              {newOption('hospital')}
               <option value="">Select hospital</option>
               {activeHospitals.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
             </select>
@@ -160,7 +179,8 @@ function DemoForm({ defaults }) {
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
+            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
+              {newOption('doctor')}
               <option value="">{hospitalId ? 'No doctor' : 'Select a hospital first'}</option>
               {(doctors?.data ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>

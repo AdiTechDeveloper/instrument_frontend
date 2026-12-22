@@ -45,8 +45,11 @@ export default function CategoryFormModal({ category, onClose }) {
         await updateCategory({ id: category.id, ...values }).unwrap()
         toast.success('Category updated.')
       } else {
-        await createCategory(values).unwrap()
+        const res = await createCategory(values).unwrap()
         toast.success('Category created.')
+        // The new record goes back to a form that asked for it ("+ Add new" in a dropdown)
+        onClose(res.data)
+        return
       }
       onClose()
     } catch (err) {

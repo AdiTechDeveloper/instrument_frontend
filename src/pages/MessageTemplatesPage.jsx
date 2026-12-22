@@ -58,8 +58,9 @@ function EditModal({ template, onClose }) {
           </div>
         </div>
         <p className="text-xs text-slate-500">
-          WhatsApp needs a template approved in Meta Business Manager to start a chat. Its body variables {'{{1}}'}, {'{{2}}'}... must follow the
-          order of the placeholders above. Without a template name the plain text is sent (works only inside a 24-hour chat).
+          With mart2meta, only the customer messages go on WhatsApp (OTP, sale / demo delivery, sale confirmed, bill), using the
+          template names set on the server (wp.md). Leave this empty unless you named a template differently in mart2meta.
+          The text above is what is saved in the Message log.
         </p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Active (inactive = default text is used)</label>
         <div className="flex justify-end gap-2 border-t pt-4">
@@ -80,7 +81,7 @@ export default function MessageTemplatesPage() {
   return (
     <div>
       <h1 className="page-title mb-1">Message templates</h1>
-      <p className="mb-4 text-sm text-slate-600">Texts for OTP, acknowledgements, staff jobs and reminders. Sent on WhatsApp when MESSAGING_DRIVER=whatsapp.</p>
+      <p className="mb-4 text-sm text-slate-600">Texts for OTP, acknowledgements, bills, staff jobs and reminders. Customer messages go on WhatsApp when WHATSAPP_DRIVER=mart2meta; the rest are only logged.</p>
       {isLoading && <p className="text-slate-500">Loading...</p>}
       {isError && <div className="card p-6"><p className="text-red-600">Could not load templates.</p><button onClick={refetch} className="mt-2 btn btn-secondary btn-sm">Retry</button></div>}
       <div className="grid gap-3 lg:grid-cols-2">

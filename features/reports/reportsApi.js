@@ -8,6 +8,12 @@ export const reportsApi = baseApi.injectEndpoints({
       query: (period) => ({ url: '/dashboard', params: period }),
       providesTags: ['Dashboard'],
     }),
+    // Every machine out right now (demo / standby / emergency / at a vendor), overdue first
+    getDashboardOut: build.query({
+      query: () => ({ url: '/dashboard/out' }),
+      providesTags: ['Dashboard'],
+      keepUnusedDataFor: 30,
+    }),
     getReportList: build.query({
       query: () => ({ url: '/reports' }),
     }),
@@ -19,4 +25,4 @@ export const reportsApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useGetDashboardQuery, useGetReportListQuery, useLazyGetReportQuery } = reportsApi
+export const { useGetDashboardQuery, useGetDashboardOutQuery, useGetReportListQuery, useLazyGetReportQuery } = reportsApi

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import useFocusFirstError from '../hooks/useFocusFirstError'
+import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -29,11 +30,14 @@ export default function VendorRepairCreatePage() {
 
 function VendorRepairForm({ initial }) {
   const navigate = useNavigate()
-  const [vendorId, setVendorId] = useState('')
-  const [expected, setExpected] = useState('')
-  const [notes, setNotes] = useState('')
-  const [lines, setLines] = useState(initial)
+  // "+ Add new" vendor: the form is saved and comes back as it was, with the new vendor chosen
+  const { draft } = useDraft('vendor-repair-create')
+  const [vendorId, setVendorId] = useState(draft?.vendorId ?? '')
+  const [expected, setExpected] = useState(draft?.expected ?? '')
+  const [notes, setNotes] = useState(draft?.notes ?? '')
+  const [lines, setLines] = useState(draft?.lines ?? initial)
   const [errors, setErrors] = useState({})
+  const { newOption, onSelect } = useAddNew('vendor-repair-create', () => ({ vendorId, expected, notes, lines }))
   useFocusFirstError(errors)
   const { data: vendors } = useGetVendorOptionsQuery()
   const [create, { isLoading }] = useCreateVendorRepairMutation()
@@ -81,7 +85,8 @@ function VendorRepairForm({ initial }) {
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Vendor</label>
-            <select value={vendorId} onChange={(e) => setVendorId(e.target.value)} className={`input ${errors.vendor_id ? 'input-error' : ''}`}>
+            <select value={vendorId} onChange={onSelect('vendor', 'vendorId', setVendorId)} className={`input ${errors.vendor_id ? 'input-error' : ''}`}>
+              {newOption('vendor')}
               <option value="">Select vendor</option>
               {(vendors?.data ?? []).filter((v) => !v.label.endsWith('(inactive)')).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </select>

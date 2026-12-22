@@ -1,4 +1,4 @@
-// Dashboard: the period (by day / by month), its labels, and each user's own layout (which boxes, in what order).
+// Dashboard: the period (by day / by month) and its labels.
 import { addDays, todayISO } from './sales'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -96,43 +96,3 @@ export function change(now, before) {
   if (b === 0) return a === 0 ? null : 'new'
   return Math.round(((a - b) / b) * 100)
 }
-
-// ---- Layout: which boxes show, in what order (per user, in this browser)
-export const WIDGETS = [
-  { id: 'my_work', label: 'My work' },
-  { id: 'attention', label: 'Needs attention' },
-  { id: 'summary', label: 'Period summary (vs before)' },
-  { id: 'sales', label: 'Sales chart' },
-  { id: 'activity', label: 'Day-by-day activity' },
-  { id: 'breakdown', label: 'Top hospitals, products, demo to sale' },
-  { id: 'recent', label: 'Latest machine movements' },
-  { id: 'machines', label: 'Our machines' },
-  { id: 'repairs', label: 'Repairs chart' },
-  { id: 'out_free', label: 'Out with hospitals (free)' },
-  { id: 'low_stock', label: 'Accessories to reorder' },
-]
-const DEFAULT_LAYOUT = { order: WIDGETS.map((w) => w.id), hidden: [] }
-const layoutKey = (userId) => `dashboard-layout:${userId ?? 'me'}`
-
-export function loadLayout(userId) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(layoutKey(userId)) ?? 'null')
-    if (!saved?.order) return DEFAULT_LAYOUT
-    const known = WIDGETS.map((w) => w.id)
-    // New boxes (added later) go last; drop removed ones
-    const order = [...saved.order.filter((id) => known.includes(id)), ...known.filter((id) => !saved.order.includes(id))]
-    return { order, hidden: (saved.hidden ?? []).filter((id) => known.includes(id)) }
-  } catch {
-    return DEFAULT_LAYOUT
-  }
-}
-
-export function saveLayout(userId, layout) {
-  try {
-    localStorage.setItem(layoutKey(userId), JSON.stringify(layout))
-  } catch {
-    // storage blocked: only for this visit
-  }
-}
-
-export const defaultLayout = () => DEFAULT_LAYOUT

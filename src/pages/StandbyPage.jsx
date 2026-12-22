@@ -64,8 +64,17 @@ export default function StandbyPage() {
                       <div className="text-xs text-slate-500">Case #{c.id}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-mono">{c.customer_unit?.serial_no}</span>
-                      <div className="text-xs text-slate-500">{c.customer_unit?.product} · {c.customer_unit?.status.label}</div>
+                      {c.customer_unit ? (
+                        <>
+                          <span className="font-mono">{c.customer_unit.serial_no}</span>
+                          <div className="text-xs text-slate-500">{c.customer_unit.product} · {c.customer_unit.status.label}</div>
+                        </>
+                      ) : (
+                        <>
+                          <span className="badge bg-amber-50 text-amber-700">Not identified yet</span>
+                          <div className="text-xs text-slate-500">{[c.machine_to_identify?.product, c.machine_to_identify?.description].filter(Boolean).join(' · ')}</div>
+                        </>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {c.out_units.length ? (

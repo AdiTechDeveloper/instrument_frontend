@@ -109,8 +109,11 @@ function HospitalForm({ hospital, stateOptions, onClose }) {
         await updateHospital({ id: hospital.id, ...values }).unwrap()
         toast.success('Hospital updated.')
       } else {
-        await createHospital(values).unwrap()
+        const res = await createHospital(values).unwrap()
         toast.success('Hospital created.')
+        // The new record goes back to a form that asked for it ("+ Add new" in a dropdown)
+        onClose(res.data)
+        return
       }
       onClose()
     } catch (err) {

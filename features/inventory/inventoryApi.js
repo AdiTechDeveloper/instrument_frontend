@@ -73,6 +73,12 @@ export const inventoryApi = baseApi.injectEndpoints({
       invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }],
     }),
 
+    // A machine booked "to identify" reached the office: { unit_id } (found by serial) or { product_id, mfr_serial_no } (new)
+    identifyRepairMachine: build.mutation({
+      query: ({ id, itemId, ...body }) => ({ url: `/repairs/${id}/items/${itemId}/identify`, method: 'post', data: body }),
+      invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }, 'Standby'],
+    }),
+
     // ---- Dropdowns of other modules, with extra fields
     getProductOptions: build.query({
       // each option: { value, label, type, is_active, manufacturer }
@@ -100,6 +106,7 @@ export const {
   useGetRepairQuery,
   useCreateRepairMutation,
   useCancelRepairMutation,
+  useIdentifyRepairMachineMutation,
   useGetProductOptionsQuery,
   useGetDoctorOptionsQuery,
 } = inventoryApi

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
+import { useCreateLink } from '../hooks/useAddNew'
 import useDebounce from '../hooks/useDebounce'
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
 import HospitalFormModal from '../componenets/hospitals/HospitalFormModal'
@@ -32,7 +33,9 @@ export default function HospitalsPage() {
     setFilters({ ...EMPTY_FILTERS, search: urlQ })
     setPage(1)
   }
-  const [formModal, setFormModal] = useState(null)
+  // Opened from another form's "+ Add new" (?new=1&for=...): the Add form opens straight away
+  const link = useCreateLink('hospitals.create')
+  const [formModal, setFormModal] = useState(() => (link.open ? { viaLink: true } : null)) // null = closed, {} = new, { hospital } = edit
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const debouncedSearch = useDebounce(filters.search, 400)
@@ -247,7 +250,10 @@ export default function HospitalsPage() {
         <HospitalFormModal
           key={formModal.hospital?.id ?? 'new'}
           hospital={formModal.hospital}
-          onClose={() => setFormModal(null)}
+          onClose={(created) => {
+            setFormModal(null)
+            if (formModal.viaLink) link.finish(created)
+          }}
         />
       )}
 

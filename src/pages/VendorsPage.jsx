@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import usePermission from '../hooks/usePermission'
+import { useCreateLink } from '../hooks/useAddNew'
 import useDebounce from '../hooks/useDebounce'
 import { useDeleteVendorMutation, useGetVendorsQuery } from '../../features/vendors/vendorsApi'
 import Pagination from '../componenets/ui/Pagination'
@@ -19,7 +20,9 @@ export default function VendorsPage() {
   const [sort, setSort] = useState('alias_name')
   const [direction, setDirection] = useState('asc')
   const [page, setPage] = useState(1)
-  const [formModal, setFormModal] = useState(null) // null = closed, {} = new, {vendor} = edit
+  // Opened from another form's "+ Add new" (?new=1&for=...): the Add form opens straight away
+  const link = useCreateLink('vendors.create')
+  const [formModal, setFormModal] = useState(() => (link.open ? { viaLink: true } : null)) // null = closed, {} = new, { vendor } = edit
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteVendor, { isLoading: isDeleting }] = useDeleteVendorMutation()
 
@@ -189,7 +192,10 @@ export default function VendorsPage() {
         <VendorFormModal
           key={formModal.vendor?.id ?? 'new'}
           vendor={formModal.vendor}
-          onClose={() => setFormModal(null)}
+          onClose={(created) => {
+            setFormModal(null)
+            if (formModal.viaLink) link.finish(created)
+          }}
         />
       )}
 

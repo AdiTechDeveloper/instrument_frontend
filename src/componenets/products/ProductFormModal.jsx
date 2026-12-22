@@ -14,6 +14,7 @@ import { useGetCategoryOptionsQuery } from '../../../features/categories/categor
 import { useCreateProductMutation, useUpdateProductMutation } from '../../../features/products/productsApi'
 import { useGetSubcategoryOptionsQuery } from '../../../features/categories/subcategoriesApi'
 import { numberRange } from '../../lib/inputFilters'
+import useAddNew, { useDraft } from '../../hooks/useAddNew'
 
 
 const TYPES = [
@@ -80,7 +81,8 @@ const schema = z
     }))
 
 // Outer component: waits until the manufacturer and category lists have loaded
-export default function ProductFormModal({ product, onClose }) {
+// initial: values for a new product (e.g. the manufacturer when added from a purchase)
+export default function ProductFormModal({ product, initial, onClose }) {
     const isEdit = Boolean(product)
     const manufacturers = useGetManufacturerOptionsQuery()
     const categories = useGetCategoryOptionsQuery()
@@ -103,6 +105,7 @@ export default function ProductFormModal({ product, onClose }) {
     return (
         <ProductForm
             product={product}
+            initial={initial}
             manufacturerOptions={manufacturers.data?.data ?? []}
             categoryOptions={categories.data?.data ?? []}
             onClose={onClose}
@@ -110,11 +113,16 @@ export default function ProductFormModal({ product, onClose }) {
     )
 }
 
-function ProductForm({ product, manufacturerOptions, categoryOptions, onClose }) {
+function ProductForm({ product, initial, manufacturerOptions, categoryOptions, onClose }) {
     const isEdit = Boolean(product)
 
     const [createProduct] = useCreateProductMutation()
     const [updateProduct] = useUpdateProductMutation()
+
+    // "+ Add new" manufacturer / category / subcategory: the Products page reopens this form from the draft
+    const { draft, picked } = useDraft('product-form')
+    // A new category: its subcategory is not chosen yet
+    const restoredForm = draft && picked?.field === 'form.category_id' ? { ...draft.form, subcategory_id: '' } : draft?.form
 
 
     const {
@@ -123,10 +131,11 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
         handleSubmit,
         setError,
         setValue,
+        getValues,
         formState: { errors, isSubmitting },
     } = useForm({
         resolver: zodResolver(schema),
-        defaultValues: {
+        defaultValues: restoredForm ?? {
             // Relation object (product.manufacturer.id) or plain id (product.manufacturer_id); both work
             manufacturer_id: String(product?.manufacturer?.id ?? product?.manufacturer_id ?? ''),
             category_id: String(product?.category?.id ?? product?.category_id ?? ''),
@@ -141,8 +150,14 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
             default_warranty_months: product ? String(product.default_warranty_months) : '',
             description: product?.description ?? '',
             is_active: product?.is_active ?? true,
+            ...initial,
         },
     })
+
+    const { newItem, catchNew } = useAddNew('product-form', () => ({
+        product: product ?? null,
+        form: getValues(),
+    }))
 
     const categoryId = useWatch({ control, name: 'category_id' })
     const type = useWatch({ control, name: 'type' })
@@ -154,7 +169,7 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
     )
 
     // Category changed: reset the subcategory
-    const categoryReg = register('category_id')
+    const categoryReg = catchNew(register('category_id'), 'category', 'form.category_id')
     const categoryRegistration = {
         ...categoryReg,
         onChange: (e) => {
@@ -175,8 +190,11 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
                 await updateProduct({ id: product.id, ...values }).unwrap()
                 toast.success('Product updated.')
             } else {
-                await createProduct(values).unwrap()
+                const res = await createProduct(values).unwrap()
                 toast.success('Product created.')
+                // The new record goes back to a form that asked for it ("+ Add new" in a dropdown)
+                onClose(res.data)
+                return
             }
             onClose()
         } catch (err) {
@@ -190,16 +208,16 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
                 <div className="grid gap-4 sm:grid-cols-2">
                     <FormSelect
                         label="Manufacturer"
-                        registration={register('manufacturer_id')}
+                        registration={catchNew(register('manufacturer_id'), 'manufacturer', 'form.manufacturer_id')}
                         error={errors.manufacturer_id}
-                        options={[{ value: '', label: 'Select manufacturer' }, ...manufacturerOptions]}
+                        options={[...newItem('manufacturer'), { value: '', label: 'Select manufacturer' }, ...manufacturerOptions]}
                     />
 
                     <FormSelect
                         label="Category"
                         registration={categoryRegistration}
                         error={errors.category_id}
-                        options={[{ value: '', label: 'Select category' }, ...categoryOptions]}
+                        options={[...newItem('category'), { value: '', label: 'Select category' }, ...categoryOptions]}
                     />
 
                     {/* Changing the key rebuilds the selects, so when editing the old subcategory
@@ -207,9 +225,11 @@ function ProductForm({ product, manufacturerOptions, categoryOptions, onClose })
                     <FormSelect
                         key={`sub-${categoryId}-${subData ? 'ready' : 'wait'}`}
                         label="Subcategory (optional)"
-                        registration={register('subcategory_id')}
+                        registration={catchNew(register('subcategory_id'), 'subcategory', 'form.subcategory_id', () => ({
+                            category_id: getValues('category_id'),
+                        }))}
                         error={errors.subcategory_id}
-                        options={[{ value: '', label: subPlaceholder }, ...(subData?.data ?? [])]}
+                        options={[...(categoryId ? newItem('subcategory') : []), { value: '', label: subPlaceholder }, ...(subData?.data ?? [])]}
                     />
 
                     <FormSelect

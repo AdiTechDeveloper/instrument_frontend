@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
 
-const SIZES = { sm: 'max-w-md', lg: 'max-w-2xl' }
+const SIZES = { sm: 'max-w-md', lg: 'max-w-2xl', xl: 'max-w-4xl' }
 
 export default function Modal({ title, onClose, locked = false, size = 'lg', children }) {
   useEffect(() => {

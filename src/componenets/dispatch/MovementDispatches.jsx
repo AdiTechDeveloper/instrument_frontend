@@ -9,6 +9,7 @@ import DispatchFormModal from './DispatchFormModal'
 import LentAccessories from './LentAccessories'
 import ReceiveByScanModal from './ReceiveByScanModal'
 import usePermission from '../../hooks/usePermission'
+import useAddNew, { useDraft, usePeekDraft } from '../../hooks/useAddNew'
 import { COLLECTABLE_FROM, RECEIVE_BY_SCAN_TYPES } from '../../lib/dispatch'
 import { useGetHospitalOptionsQuery } from '../../../features/hospitals/hospitalsApi'
 import { useGetDoctorOptionsQuery } from '../../../features/inventory/inventoryApi'
@@ -16,9 +17,13 @@ import { useGetMovementQuery, useTransferMovementMutation } from '../../../featu
 
 function TransferModal({ movement, onClose }) {
   const navigate = useNavigate()
-  const [hospitalId, setHospitalId] = useState('')
-  const [doctorId, setDoctorId] = useState('')
+  // "+ Add new" hospital / doctor: this window opens again on return, with the new one chosen
+  const { draft, picked } = useDraft(`transfer-${movement.id}`)
+  const [hospitalId, setHospitalId] = useState(draft?.hospitalId ?? '')
+  // A new hospital has no doctor chosen yet
+  const [doctorId, setDoctorId] = useState(picked?.field === 'hospitalId' ? '' : (draft?.doctorId ?? ''))
   const [error, setError] = useState('')
+  const { newOption, onSelect } = useAddNew(`transfer-${movement.id}`, () => ({ hospitalId, doctorId }))
   const { data: hospitals } = useGetHospitalOptionsQuery()
   const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
   const [transfer, { isLoading }] = useTransferMovementMutation()
@@ -46,7 +51,8 @@ function TransferModal({ movement, onClose }) {
         </p>
         <div>
           <label className="label mb-1.5 block">New hospital</label>
-          <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setDoctorId(''), setError(''))} className="input">
+          <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId(''), setError('')))} className="input">
+            {newOption('hospital')}
             <option value="">Select hospital</option>
             {(hospitals?.data ?? [])
               .filter((h) => String(h.value) !== String(movement.hospital?.id) && !h.label.endsWith('(inactive)'))
@@ -57,7 +63,8 @@ function TransferModal({ movement, onClose }) {
         </div>
         <div>
           <label className="label mb-1.5 block">Doctor (optional)</label>
-          <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)} disabled={!hospitalId} className="input">
+          <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
+            {newOption('doctor')}
             <option value="">—</option>
             {(doctors?.data ?? []).map((d) => (
               <option key={d.value} value={d.value}>{d.label}</option>
@@ -81,7 +88,9 @@ function TransferModal({ movement, onClose }) {
 export default function MovementDispatches({ movementId, autoDeliver = false, autoPickup = false }) {
   const { data, isLoading } = useGetMovementQuery(movementId)
   const [form, setForm] = useState(autoDeliver ? 'deliver' : autoPickup ? 'pickup' : null)
-  const [transferOpen, setTransferOpen] = useState(false)
+  // Back from adding a hospital / doctor for the transfer: open the transfer window again
+  const transferDraft = usePeekDraft(`transfer-${movementId}`)
+  const [transferOpen, setTransferOpen] = useState(transferDraft != null)
   const [receiving, setReceiving] = useState(false)
   const { can } = usePermission()
   const m = data?.data
@@ -102,6 +111,9 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
   const canReceiveByScan = m.status === 'open' && RECEIVE_BY_SCAN_TYPES.includes(m.type.value)
     && can('units.scan') && can('dispatches.update')
     && m.items.some((i) => i.unit && !i.returned_at && [...(COLLECTABLE_FROM[m.type.value] ?? []), 'pickup_in_transit'].includes(i.unit.status.value))
+  // Repair job: machines booked "not known yet" (no label): the pickup collects them with a tick, no OTP
+  const isRepair = m.type.value === 'repair_in'
+  const toIdentify = isRepair ? m.items.filter((i) => !i.unit && !i.returned_at && !i.collected_at) : []
   const deliverText = m.type.value === 'repair_in' ? 'Send back to customer' : m.type.value === 'repair_out' ? 'Send to vendor' : 'Deliver'
 
   return (
@@ -142,7 +154,11 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
           movementId={m.id}
           direction={form}
           pickupUnits={form === 'pickup' ? pickupUnits : deliverUnits}
-          noOtp={m.type.value === 'repair_out'}
+          noOtp={m.type.value === 'repair_out' || (isRepair && form === 'pickup')}
+          repairPickup={isRepair && form === 'pickup'}
+          toIdentify={form === 'pickup' ? toIdentify : []}
+          standbyToDeliver={form === 'pickup' ? (m.standby_to_deliver ?? []) : []}
+          failedToPickup={form === 'deliver' ? (m.failed_to_pickup ?? []) : []}
           onClose={() => setForm(null)}
         />
       )}

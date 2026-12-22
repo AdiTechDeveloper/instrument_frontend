@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import useFocusFirstError from '../hooks/useFocusFirstError'
+import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -47,14 +48,26 @@ export default function SaleCreatePage() {
 function SaleForm() {
   const navigate = useNavigate()
 
-  const [hospitalId, setHospitalId] = useState('')
-  const [doctorId, setDoctorId] = useState('')
-  const [invoiceDate, setInvoiceDate] = useState(today())
-  const [leadMonths, setLeadMonths] = useState('1')
-  const [notes, setNotes] = useState('')
-  const [units, setUnits] = useState([]) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
-  const [accessories, setAccessories] = useState([]) // { key, product_id, qty, unit_price }
+  // "+ Add new" hospital / doctor: the form is saved and comes back as it was, with the new one chosen
+  const { draft, picked } = useDraft('sale-create')
+  const [hospitalId, setHospitalId] = useState(draft?.hospitalId ?? '')
+  // A new hospital has no doctor chosen yet
+  const [doctorId, setDoctorId] = useState(picked?.field === 'hospitalId' ? '' : (draft?.doctorId ?? ''))
+  const [invoiceDate, setInvoiceDate] = useState(draft?.invoiceDate ?? today())
+  const [leadMonths, setLeadMonths] = useState(draft?.leadMonths ?? '1')
+  const [notes, setNotes] = useState(draft?.notes ?? '')
+  const [units, setUnits] = useState(draft?.units ?? []) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
+  const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty, unit_price }
   const [errors, setErrors] = useState({})
+  const { newOption, onSelect } = useAddNew('sale-create', () => ({
+    hospitalId,
+    doctorId,
+    invoiceDate,
+    leadMonths,
+    notes,
+    units,
+    accessories,
+  }))
   useFocusFirstError(errors)
 
   const { data: hospitals } = useGetHospitalOptionsQuery()
@@ -200,9 +213,10 @@ function SaleForm() {
             <label className="label mb-1.5 block">Hospital</label>
             <select
               value={hospitalId}
-              onChange={(e) => (setHospitalId(e.target.value), setDoctorId(''))}
+              onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))}
               className={`input ${errors.hospital_id ? 'input-error' : ''}`}
             >
+              {newOption('hospital')}
               <option value="">Select hospital</option>
               {activeHospitals.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
             </select>
@@ -210,7 +224,8 @@ function SaleForm() {
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
+            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
+              {newOption('doctor')}
               <option value="">{hospitalId ? 'No doctor' : 'Select a hospital first'}</option>
               {(doctors?.data ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
