@@ -206,11 +206,25 @@ function DemoForm({ defaults }) {
             <Err msg={errors.duration_days} />
           </div>
           <div>
-            <div className="text-xs text-slate-500">Ends on (unit due back)</div>
-            <div className="mt-2 text-sm font-medium">{endDate ? formatDate(endDate) : '-'}</div>
+            <span className="label mb-1.5 block">Ends on (due back)</span>
+            <div className="input flex items-center bg-slate-50 font-medium text-slate-700">
+              {endDate ? formatDate(endDate) : '-'}
+            </div>
           </div>
-          <div />
+          <div>
+            <label className="label mb-1.5 block">Notes (optional)</label>
+            <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="input" />
+          </div>
+        </div>
 
+        <div className="card grid gap-4 p-5 sm:grid-cols-3">
+          <div className="sm:col-span-3">
+            <h2 className="font-semibold">Reminders</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              They go to the hospital and to our team: once before the end, then after the end, and again every few days until every
+              unit is back. The numbers below come from Settings; change them for this demo if needed.
+            </p>
+          </div>
           <div>
             <label className="label mb-1.5 block">Remind before end (days)</label>
             <input inputMode="numeric" value={remindBefore} onChange={(e) => setRemindBefore(digits(e.target.value, 2))} className={`input ${errors.reminder_days_before ? 'input-error' : ''}`} />
@@ -226,14 +240,6 @@ function DemoForm({ defaults }) {
             <input inputMode="numeric" value={repeatDays} onChange={(e) => setRepeatDays(digits(e.target.value, 2))} className={`input ${errors.overdue_repeat_days ? 'input-error' : ''}`} />
             <Err msg={errors.overdue_repeat_days} />
           </div>
-          <div>
-            <label className="label mb-1.5 block">Notes (optional)</label>
-            <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="input" />
-          </div>
-          <p className="text-xs text-slate-500 sm:col-span-4">
-            Reminders go to the hospital and to our team: once before the end (default 2 days), then after the end (default 1 day) and again every few days until every unit is back. Change the numbers for this demo if needed; the defaults are in Settings.
-            Defaults come from Settings.
-          </p>
         </div>
 
         <div className="card">
@@ -275,7 +281,7 @@ function DemoForm({ defaults }) {
             onAdd={(unit) => (setUnits((list) => [...list, { unit, unit_price: '' }]), setErrors({}))}
             disabled={units.length >= 50}
           />
-          <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="border-t p-5">
             <StockAccessoryPicker
               value={accessories}
               onChange={(v) => (setAccessories(v), setErrors({}))}
