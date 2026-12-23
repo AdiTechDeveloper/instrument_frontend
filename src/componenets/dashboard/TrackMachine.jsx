@@ -1,27 +1,38 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { History, MapPin, ScanLine, Search } from 'lucide-react'
+import { CameraOff, History, MapPin, ScanLine, Search } from 'lucide-react'
 
 import { useLazyLookupUnitQuery } from '../../../features/inventory/inventoryApi'
-import usePermission from '../../hooks/usePermission'
+import useQrCamera from '../../hooks/useQrCamera'
 import { formatDate } from '../../lib/download'
 import UnitStatusBadge from '../inventory/UnitStatusBadge'
 
-// Dashboard part 2: type our serial or the manufacturer's serial and see where the machine is now.
+const READER_ID = 'track-qr-reader'
+
+// Dashboard part 2: type our serial or the manufacturer's serial, or scan the label here, and see where the machine is now.
 export default function TrackMachine() {
-  const { can } = usePermission()
   const [q, setQ] = useState('')
   const [searched, setSearched] = useState('')
   const [lookup, { data, isFetching, isError }] = useLazyLookupUnitQuery()
   const units = searched ? data?.data ?? [] : []
 
-  const submit = (e) => {
-    e.preventDefault()
-    const term = q.trim()
+  const track = (text) => {
+    const term = text.trim()
     if (!term) return
     setSearched(term)
     lookup(term)
   }
+
+  const submit = (e) => {
+    e.preventDefault()
+    track(q)
+  }
+
+  // The label QR holds our serial: show it in the box and track it straight away
+  const camera = useQrCamera(READER_ID, (text) => {
+    setQ(text.trim())
+    track(text)
+  })
 
   return (
     <div className="card p-4">
@@ -40,12 +51,12 @@ export default function TrackMachine() {
           />
         </div>
         <button type="submit" disabled={isFetching || !q.trim()} className="btn btn-primary">{isFetching ? 'Searching...' : 'Track'}</button>
-        {can('units.scan') && (
-          <Link to="/scan" className="btn btn-secondary inline-flex items-center justify-center gap-1.5">
-            <ScanLine size={16} aria-hidden /> Scan label
-          </Link>
-        )}
+        <button type="button" onClick={camera.on ? camera.stop : camera.start} className="btn btn-secondary inline-flex items-center justify-center gap-1.5">
+          {camera.on ? <><CameraOff size={16} aria-hidden /> Stop camera</> : <><ScanLine size={16} aria-hidden /> Scan label</>}
+        </button>
       </form>
+
+      {camera.on && <div id={READER_ID} className="mx-auto mt-3 max-w-sm overflow-hidden rounded-lg" />}
 
       {searched && !isFetching && (
         <div className="mt-3">

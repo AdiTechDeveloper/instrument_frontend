@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Camera, CameraOff, ScanLine, Undo } from 'lucide-react'
-import { Html5Qrcode } from 'html5-qrcode'
 import toast from 'react-hot-toast'
 
 import { useLazyScanLookupQuery, useReverseUnitMutation, useScanActionMutation } from '../../features/dispatch/dispatchApi'
@@ -10,6 +9,7 @@ import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
 import { holderText } from '../lib/holder'
 import { formatDate } from '../lib/download'
 import usePermission from '../hooks/usePermission'
+import useQrCamera from '../hooks/useQrCamera'
 
 const READER_ID = 'qr-reader'
 
@@ -64,9 +64,7 @@ function ContextBox({ data }) {
 export default function ScanPage() {
   const { can } = usePermission()
   const inputRef = useRef(null)
-  const scannerRef = useRef(null)
   const [query, setQuery] = useState('')
-  const [cameraOn, setCameraOn] = useState(false)
   const [result, setResult] = useState(null)
   const [note, setNote] = useState('')
   const [reverseReason, setReverseReason] = useState(null) // null = closed
@@ -90,42 +88,7 @@ export default function ScanPage() {
     inputRef.current?.focus()
   }
 
-  const stopCamera = async () => {
-    const s = scannerRef.current
-    scannerRef.current = null
-    setCameraOn(false)
-    if (s) {
-      try {
-        await s.stop()
-        s.clear()
-      } catch {
-        /* already stopped */
-      }
-    }
-  }
-
-  const startCamera = async () => {
-    setCameraOn(true)
-    // Start after the div has rendered
-    setTimeout(async () => {
-      try {
-        const scanner = new Html5Qrcode(READER_ID)
-        scannerRef.current = scanner
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (text) => {
-            stopCamera()
-            search(text)
-          },
-          () => {}
-        )
-      } catch {
-        toast.error('Camera could not start. Allow camera access (the site must be on https or localhost).')
-        stopCamera()
-      }
-    }, 0)
-  }
+  const camera = useQrCamera(READER_ID, (text) => search(text))
 
   // Coming from the topbar search (/scan?q=SERIAL): look it up straight away
   const [searchParams] = useSearchParams()
@@ -137,11 +100,6 @@ export default function ScanPage() {
       .then((res) => setResult(res.data))
       .catch(() => {}) // the interceptor toasts the 404
   }, [urlQ, lookup])
-
-  // Stop the camera when leaving the page
-  useEffect(() => () => {
-    scannerRef.current?.stop().catch(() => {})
-  }, [])
 
   const doAction = async (action) => {
     if (action.key === 'check' && action.to === 'under_repair' && !note.trim()) {
@@ -203,10 +161,10 @@ export default function ScanPage() {
           </button>
         </form>
 
-        <button onClick={cameraOn ? stopCamera : startCamera} className="btn btn-secondary w-full">
-          {cameraOn ? <><CameraOff size={16} /> Stop camera</> : <><Camera size={16} /> Scan with camera</>}
+        <button onClick={camera.on ? camera.stop : camera.start} className="btn btn-secondary w-full">
+          {camera.on ? <><CameraOff size={16} /> Stop camera</> : <><Camera size={16} /> Scan with camera</>}
         </button>
-        {cameraOn && <div id={READER_ID} className="overflow-hidden rounded-lg" />}
+        {camera.on && <div id={READER_ID} className="overflow-hidden rounded-lg" />}
       </div>
 
       {u && (
@@ -263,7 +221,13 @@ export default function ScanPage() {
             <p className="border-t pt-4 text-sm text-slate-500">
               {u.status.value === 'pickup_in_transit'
                 ? 'Collected. The office marks it received when it reaches the office.'
-                : `No scan action for a unit that is “${u.status.label}”.`}
+                : ['sold', 'repaired_delivered'].includes(u.status.value)
+                  ? <>
+                      With the customer. Nothing to do on scan. To take it in for repair, create a Repair-in job for it first
+                      {can('repairs.create') && <> (<Link to="/repairs/new" className="link-action">New Repair-in</Link>)</>}; then scan the
+                      label to collect it.
+                    </>
+                  : `No scan action for a unit that is “${u.status.label}”.`}
             </p>
           )}
 
