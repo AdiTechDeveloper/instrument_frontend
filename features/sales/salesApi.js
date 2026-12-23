@@ -23,6 +23,11 @@ export const salesApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/sales/${id}` }),
       providesTags: (r, e, id) => [{ type: 'Sale', id }],
     }),
+    // Defaults for the sale forms (new sale, convert, standby keep): warranty_reminder_lead_days from Settings.
+    getSalesDefaults: build.query({
+      query: () => ({ url: '/sales/defaults' }),
+      providesTags: ['Setting'],
+    }),
     createSale: build.mutation({
       query: (body) => ({ url: '/sales', method: 'post', data: body }),
       invalidatesTags: AFTER_CHANGE,
@@ -34,4 +39,4 @@ export const salesApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useGetSalesQuery, useGetSaleQuery, useCreateSaleMutation, useCancelSaleMutation } = salesApi
+export const { useGetSalesQuery, useGetSaleQuery, useGetSalesDefaultsQuery, useCreateSaleMutation, useCancelSaleMutation } = salesApi

@@ -16,7 +16,9 @@ import { useCreateSaleMutation } from '../../features/sales/salesApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
-import { AMC_CHOICES, amcMonthsOf, periodEnd, visitDatesError } from '../lib/sales'
+import { AMC_CHOICES, amcMonthsOf, periodEnd, reminderLeadError, visitDatesError } from '../lib/sales'
+import useReminderLead from '../hooks/useReminderLead'
+import ReminderLeadSelect from '../componenets/sales/ReminderLeadSelect'
 import VisitDatesInput from '../componenets/sales/VisitDatesInput'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
@@ -54,7 +56,7 @@ function SaleForm() {
   // A new hospital has no doctor chosen yet
   const [doctorId, setDoctorId] = useState(picked?.field === 'hospitalId' ? '' : (draft?.doctorId ?? ''))
   const [invoiceDate, setInvoiceDate] = useState(draft?.invoiceDate ?? today())
-  const [leadMonths, setLeadMonths] = useState(draft?.leadMonths ?? '1')
+  const [leadDays, setLeadDays] = useReminderLead(draft?.leadDays ?? null)
   const [notes, setNotes] = useState(draft?.notes ?? '')
   const [units, setUnits] = useState(draft?.units ?? []) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
   const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty, unit_price }
@@ -63,7 +65,7 @@ function SaleForm() {
     hospitalId,
     doctorId,
     invoiceDate,
-    leadMonths,
+    leadDays,
     notes,
     units,
     accessories,
@@ -122,6 +124,8 @@ function SaleForm() {
     if (!hospitalId) e.hospital_id = 'Select the hospital'
     if (!invoiceDate) e.invoice_date = 'Invoice date is required'
     else if (invoiceDate > today()) e.invoice_date = 'Invoice date cannot be in the future'
+    const leadError = reminderLeadError(leadDays)
+    if (leadError) e.reminder_lead_days = leadError
     if (units.length === 0 && accessories.length === 0) e.lines = 'Add at least one unit or accessory'
     units.forEach((l, i) => {
       if (!isMoney(l.unit_price)) e[`units.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
@@ -162,7 +166,7 @@ function SaleForm() {
       hospital_id: Number(hospitalId),
       doctor_id: doctorId ? Number(doctorId) : null,
       invoice_date: invoiceDate,
-      reminder_lead_months: Number(leadMonths),
+      reminder_lead_days: Number(leadDays),
       notes: notes.trim() || null,
       units: units.map((l) => ({
         unit_id: l.unit.id,
@@ -191,7 +195,7 @@ function SaleForm() {
   }
 
   // Errors that do not show under a field (e.g. company state missing, not enough stock)
-  const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.)/
+  const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_days|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.)/
   const general = Object.entries(errors).filter(([k]) => !shown.test(k))
 
   return (
@@ -236,13 +240,7 @@ function SaleForm() {
             <input type="date" max={today()} value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className={`input ${errors.invoice_date ? 'input-error' : ''}`} />
             <Err msg={errors.invoice_date} />
           </div>
-          <div>
-            <label className="label mb-1.5 block">Warranty expiry reminder</label>
-            <select value={leadMonths} onChange={(e) => setLeadMonths(e.target.value)} className="input">
-              {[1, 2, 3].map((m) => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''} before</option>)}
-            </select>
-            <p className="mt-1 text-xs text-slate-500">The hospital gets a message this long before the warranty (and the AMC, if any) ends.</p>
-          </div>
+          <ReminderLeadSelect value={leadDays} onChange={setLeadDays} error={errors.reminder_lead_days} />
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Notes (optional)</label>
             <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="input" />

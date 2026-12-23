@@ -5,7 +5,9 @@ import toast from 'react-hot-toast'
 
 import { formatDate, money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
-import { AMC_CHOICES, amcMonthsOf, todayISO } from '../../lib/sales'
+import { AMC_CHOICES, amcMonthsOf, reminderLeadError, todayISO } from '../../lib/sales'
+import useReminderLead from '../../hooks/useReminderLead'
+import ReminderLeadSelect from './ReminderLeadSelect'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -56,7 +58,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
     lentAccessories.map((a) => ({ acc: a, selected: false, qty: String(a.pending), unit_price: a.unit_price && Number(a.unit_price) > 0 ? String(a.unit_price) : '' }))
   )
   const [invoiceDate, setInvoiceDate] = useState(today())
-  const [leadMonths, setLeadMonths] = useState('1')
+  const [leadDays, setLeadDays] = useReminderLead()
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
@@ -78,6 +80,8 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
   const submit = async (ev) => {
     ev.preventDefault()
     const e = {}
+    const leadError = reminderLeadError(leadDays)
+    if (leadError) e.reminder_lead_days = leadError
     if (!invoiceDate || invoiceDate > today()) e.invoice_date = 'Invoice date cannot be in the future'
     if (chosen.length === 0 && chosenAcc.length === 0) e.units = 'Choose at least one unit or accessory to sell'
     chosenAcc.forEach((l, k) => {
@@ -103,7 +107,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
       const res = await convert({
         id: source.id,
         invoice_date: invoiceDate,
-        reminder_lead_months: Number(leadMonths),
+        reminder_lead_days: Number(leadDays),
         notes: notes.trim() || null,
         units: chosen.map((l) =>
           copies(l)
@@ -139,7 +143,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
     const k = chosenAcc.findIndex((l) => l.index === i)
     return k === -1 ? undefined : errors[`accessories.${k}.${field}`]
   }
-  const general = Object.entries(errors).filter(([k]) => !/^(units\.|invoice_date|units$|accessories\.)/.test(k))
+  const general = Object.entries(errors).filter(([k]) => !/^(units\.|invoice_date|reminder_lead_days|units$|accessories\.)/.test(k))
   const what = [chosen.length && `${chosen.length} unit${chosen.length === 1 ? '' : 's'}`, chosenAcc.length && `${chosenAcc.length} accessor${chosenAcc.length === 1 ? 'y' : 'ies'}`]
     .filter(Boolean)
     .join(' + ')
@@ -168,13 +172,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
             <input type="date" max={today()} value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className={`input ${errors.invoice_date ? 'input-error' : ''}`} />
             <Err msg={errors.invoice_date} />
           </div>
-          <div>
-            <label className="label mb-1.5 block">Warranty expiry reminder</label>
-            <select value={leadMonths} onChange={(e) => setLeadMonths(e.target.value)} className="input">
-              {[1, 2, 3].map((m) => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''} before</option>)}
-            </select>
-            <p className="mt-1 text-xs text-slate-500">The hospital gets a message this long before the warranty (and the AMC, if any) ends.</p>
-          </div>
+          <ReminderLeadSelect value={leadDays} onChange={setLeadDays} error={errors.reminder_lead_days} />
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Notes (optional)</label>
             <input value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} className="input" />

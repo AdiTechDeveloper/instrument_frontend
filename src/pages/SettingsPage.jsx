@@ -44,7 +44,7 @@ const schema = z
     demo_reminder_days_before: intField('Days before', 0, 30),
     demo_reminder_days_after: intField('Days after', 1, 30),
     reminder_repeat_every_days: intField('Repeat days', 1, 30),
-    warranty_reminder_lead_months: intField('Lead months', 0, 12),
+    warranty_reminder_lead_days: intField('Days before', 1, 365),
   })
   .superRefine((v, ctx) => {
     if (v.gstin && v.state_code && v.gstin.slice(0, 2) !== v.state_code) {
@@ -113,7 +113,7 @@ function SettingsForm({ settings, stateOptions }) {
       demo_reminder_days_before: str(settings.demo_reminder_days_before),
       demo_reminder_days_after: str(settings.demo_reminder_days_after ?? 1),
       reminder_repeat_every_days: str(settings.reminder_repeat_every_days),
-      warranty_reminder_lead_months: str(settings.warranty_reminder_lead_months),
+      warranty_reminder_lead_days: str(settings.warranty_reminder_lead_days ?? 30),
     },
   })
 
@@ -186,7 +186,10 @@ function SettingsForm({ settings, stateOptions }) {
           <section className="card space-y-4 p-6">
             <div>
               <h2 className="font-semibold">Demo and reminders</h2>
-              <p className="text-xs text-slate-500">These are defaults. They can be changed on each demo or reminder.</p>
+              <p className="text-xs text-slate-500">
+                These are defaults. They can be changed on each demo or sale. The hospital gets the warranty expiry message
+                (WhatsApp) only once (the AMC message instead when there is an AMC); "Repeat" does not apply to it.
+              </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
@@ -214,10 +217,10 @@ function SettingsForm({ settings, stateOptions }) {
                 filter={numberRange({ max: 30 })}
               />
               <FormField
-                label="Warranty / AMC reminder: months before expiry"
-                registration={register('warranty_reminder_lead_months')}
-                error={errors.warranty_reminder_lead_months}
-                filter={numberRange({ max: 12 })}
+                label="Warranty / AMC reminder: days before expiry (default)"
+                registration={register('warranty_reminder_lead_days')}
+                error={errors.warranty_reminder_lead_days}
+                filter={numberRange({ max: 365 })}
               />
             </div>
           </section>

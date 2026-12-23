@@ -58,3 +58,9 @@ export function visitDatesError(dates, from, to) {
 export function renewFrom(end, today = todayISO()) {
   return end && end >= addDays(today, -1) ? addDays(end, 1) : today
 }
+
+/** Warranty expiry reminder lead (days before the end) on a sale form: 1 to 365 whole days. */
+export const reminderLeadError = (days) => {
+  const n = Number(days)
+  return Number.isInteger(n) && n >= 1 && n <= 365 ? null : 'Enter 1 to 365 days'
+}
