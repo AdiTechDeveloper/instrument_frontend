@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
 import useDebounce from '../hooks/useDebounce'
-import { useGetUsersQuery, useUpdateUserMutation } from '../../features/users/usersApi'
+import { useGetUsersQuery, useSendUserVerificationLinkMutation, useUpdateUserMutation } from '../../features/users/usersApi'
 import ConfirmDialog from '../componenets/ui/ConfirmDialog'
 import UserFormModal from '../componenets/users/UserFormModal'
 import Pagination from '../componenets/ui/Pagination'
@@ -63,6 +63,17 @@ export default function UsersPage() {
     setPage(1)
   }
 
+  const [sendVerificationLink, { isLoading: sendingLink }] = useSendUserVerificationLinkMutation()
+  const sendLink = async (u) => {
+    try {
+      const res = await sendVerificationLink(u.id).unwrap()
+      toast.success(res.message)
+    } catch (err) {
+      // 429 is toasted by the interceptor; 422 (already confirmed, mail failed) is not, as it is meant for forms
+      if (err?.status === 422) toast.error(err.data?.message || 'Could not send the link.')
+    }
+  }
+
   // Activate / Deactivate: PUT needs the full data, so send the user's current data
   const handleStatusChange = async () => {
     const u = statusTarget
@@ -70,7 +81,8 @@ export default function UsersPage() {
       await updateUser({
         id: u.id,
         name: u.name,
-        email: u.email,
+        // Keep a changed email that waits for its link
+        email: u.pending_email ?? u.email,
         phone: u.phone,
         password: null,
         is_active: !u.is_active,
@@ -217,7 +229,19 @@ export default function UsersPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{u.email}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {u.email}
+                      {!u.email_verified && (
+                        <div className="mt-0.5 text-xs text-amber-700" title="The user has not opened the link sent to this email, so cannot sign in yet">
+                          Email not confirmed (cannot sign in yet)
+                        </div>
+                      )}
+                      {u.pending_email && (
+                        <div className="mt-0.5 text-xs text-amber-700" title="Used once the link sent to it is opened; the current email works until then">
+                          New email waiting: {u.pending_email}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`badge capitalize ${u.role === 'admin' ? 'badge-purple' : 'badge-blue'}`}>
                         {u.role}
@@ -245,6 +269,11 @@ export default function UsersPage() {
                             <button onClick={() => setFormModal({ user: u })} className="link-action">
                               Edit
                             </button>
+                            {(!u.email_verified || u.pending_email) && (
+                              <button onClick={() => sendLink(u)} disabled={sendingLink} className="link-action">
+                                Send link again
+                              </button>
+                            )}
                             <button
                               onClick={() => setStatusTarget(u)}
                               className={u.is_active ? 'link-danger' : 'link-action'}

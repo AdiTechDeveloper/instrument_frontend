@@ -75,7 +75,8 @@ function UserForm({ user, access, onClose }) {
     resolver: zodResolver(schema),
     defaultValues: {
       name: user?.name ?? '',
-      email: user?.email ?? '',
+      // A changed email waiting for its link shows here, so saving again keeps it
+      email: user?.pending_email ?? user?.email ?? '',
       phone: phoneDigits(user?.phone),
       password: '',
       is_active: user?.is_active ?? true,
@@ -107,11 +108,19 @@ function UserForm({ user, access, onClose }) {
 
     try {
       if (isEdit) {
-        await updateUser({ id: user.id, ...payload }).unwrap()
-        toast.success('User updated.')
+        const res = await updateUser({ id: user.id, ...payload }).unwrap()
+        const saved = res.data
+        toast.success(
+          saved.pending_email && saved.pending_email !== user.pending_email
+            ? `User updated. A link was sent to ${saved.pending_email}; the new email is used once it is opened.`
+            : !saved.email_verified && saved.email !== user.email
+              ? `User updated. A link to confirm the email was sent to ${saved.email}.`
+              : 'User updated.',
+          { duration: 6000 }
+        )
       } else {
-        await createUser(payload).unwrap()
-        toast.success('User created.')
+        const res = await createUser(payload).unwrap()
+        toast.success(`User created. A link to confirm the email was sent to ${res.data.email}. They can sign in after opening it.`, { duration: 6000 })
       }
       onClose()
     } catch (err) {
@@ -142,6 +151,13 @@ function UserForm({ user, access, onClose }) {
             maxLength={150}
             autoComplete="off"
           />
+          <p className="-mt-2 text-xs text-slate-500 sm:col-span-2">
+            {isEdit && user.pending_email
+              ? `Current email ${user.email} works until the link sent to ${user.pending_email} is opened. Type ${user.email} to cancel the change.`
+              : isEdit && user.email_verified
+                ? 'A changed email is used only after the user opens the link sent to it. Until then the old email works.'
+                : 'A link is sent to this email. The user can sign in only after opening it, so use a real email they can open.'}
+          </p>
           <FormField
             label="Phone (optional)"
             registration={register('phone')}

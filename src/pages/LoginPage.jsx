@@ -7,7 +7,7 @@ import { Clock, Loader2 } from "lucide-react";
 import BrandLogo from "../componenets/layout/BrandLogo";
 import { login } from "../../features/auth/authSlice";
 import FormField from "../componenets/ui/FormField";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 const schema = z.object({
   email: z.string().min(1, "Email is required").email("Enter a valid email"),
@@ -60,6 +60,10 @@ export default function LoginPage() {
 
   const { secondsLeft, locked, lock } = useLockCountdown();
 
+  // Back from the confirm-email link in the mail: ?email_verified=1 (confirmed) or 0 (wrong / expired link)
+  const [searchParams] = useSearchParams();
+  const emailVerified = searchParams.get("email_verified");
+
   const onSubmit = async (values) => {
     if (locked) return;
     try {
@@ -82,6 +86,17 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
+          {emailVerified === "1" && !serverError && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+              Email confirmed. You can sign in now.
+            </div>
+          )}
+          {emailVerified === "0" && !serverError && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              This link does not work any more (it has expired or is wrong). Sign in with your password: if your email is
+              still not confirmed, we send you a new link.
+            </div>
+          )}
           {locked ? (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               <Clock size={16} className="mt-0.5 shrink-0" />

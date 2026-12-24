@@ -11,6 +11,7 @@ import Avatar from '../componenets/ui/Avatar'
 import FormField from '../componenets/ui/FormField'
 import { emailField, mobileField, nameField } from '../lib/validators'
 import { phoneDigits } from '../lib/inputFilters'
+import { api } from '../lib/axios'
 
 
 // Backend rules: name 2-120, email max 150, phone optional max 30
@@ -119,6 +120,20 @@ export default function ProfilePage() {
     const user = useSelector((state) => state.auth.user)
     const navigate = useNavigate()
     const [success, setSuccess] = useState('')
+    const [sending, setSending] = useState(false)
+
+    const resendLink = async () => {
+        setSending(true)
+        try {
+            const res = await api.post('/auth/email/verification-link')
+            toast.success(res.data.message)
+        } catch (err) {
+            // The interceptor shows 429 / network errors; 422 is not shown by it
+            if (err?.response?.status === 422) toast.error(err.response.data?.message || 'Could not send the link.')
+        } finally {
+            setSending(false)
+        }
+    }
 
     const {
         register,
@@ -129,7 +144,8 @@ export default function ProfilePage() {
         resolver: zodResolver(schema),
         defaultValues: {
             name: user.name,
-            email: user.email,
+            // A changed email waiting for its link shows here, so saving again keeps it
+            email: user.pending_email ?? user.email,
             phone: phoneDigits(user.phone),
         },
     })
@@ -137,11 +153,15 @@ export default function ProfilePage() {
     const onSubmit = async (values) => {
         setSuccess('')
         try {
-            await dispatch(
+            const saved = await dispatch(
                 updateProfile({ ...values, phone: values.phone || null })  // empty phone = null
             ).unwrap()
             // Done: back to the dashboard
-            toast.success('Profile updated.')
+            if (saved.pending_email && saved.pending_email !== user.pending_email) {
+                toast.success(`Profile updated. We have sent a link to ${saved.pending_email}. Your new email is used once you open it; until then sign in with ${saved.email}.`, { duration: 8000 })
+            } else {
+                toast.success('Profile updated.')
+            }
             navigate('/', { replace: true })
         } catch (payload) {
             // Put Laravel's field errors into the form
@@ -175,8 +195,21 @@ export default function ProfilePage() {
                 <FormField label="Name" registration={register('name')} error={errors.name}
                     filter="name" maxLength={120} />
 
-                <FormField label="Email" type="email" registration={register('email')} error={errors.email}
-                    maxLength={150} />
+                <div>
+                    <FormField label="Email" type="email" registration={register('email')} error={errors.email}
+                        maxLength={150} />
+                    {user.pending_email ? (
+                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                            Waiting for confirmation: <b>{user.pending_email}</b>. Until you open the link sent there, sign in with {user.email}.
+                            {' '}To cancel the change, type {user.email} and save.
+                            <button type="button" onClick={resendLink} disabled={sending} className="link-action ml-1">
+                                {sending ? 'Sending...' : 'Send link again'}
+                            </button>
+                        </div>
+                    ) : (
+                        <p className="mt-1 text-xs text-slate-500">A new email is used only after you open the link sent to it.</p>
+                    )}
+                </div>
 
                 <FormField label="Phone (optional)" registration={register('phone')} error={errors.phone}
                     filter="phone" placeholder="10-digit mobile" />

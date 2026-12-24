@@ -28,6 +28,12 @@ export const usersApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/users/${id}`, method: 'put', data: body }),
       invalidatesTags: (result, error, { id }) => [{ type: 'User', id }, LIST],
     }),
+
+    // The confirm-email link again (new account not confirmed yet, or a changed email)
+    sendUserVerificationLink: build.mutation({
+      query: (id) => ({ url: `/users/${id}/verification-link`, method: 'post' }),
+      invalidatesTags: (result, error, id) => [{ type: 'User', id }],
+    }),
   }),
 })
 
@@ -36,4 +42,5 @@ export const {
   useGetAccessOptionsQuery,
   useCreateUserMutation,
   useUpdateUserMutation,
+  useSendUserVerificationLinkMutation,
 } = usersApi
