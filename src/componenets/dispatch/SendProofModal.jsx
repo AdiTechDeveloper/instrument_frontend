@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { toastWhatsApp } from '../../lib/whatsapp'
 
 import { useSendDispatchProofMutation } from '../../../features/dispatch/dispatchApi'
 import Modal from '../ui/Modal'
@@ -39,7 +39,9 @@ export default function SendProofModal({ dispatch: d, onClose }) {
     setError('')
     try {
       const res = await send({ id: d.id, phones: chosen }).unwrap()
-      toast.success(`Proof sent to ${res.sent} number${res.sent === 1 ? '' : 's'}.`)
+      toastWhatsApp('', 'Proof', res.sent, res.failed)
+      // Reached nobody: stay open, so it can be sent again
+      if (res.sent === 0 && res.failed > 0) return setError('Not sent. Press Send again in a moment.')
       onClose()
     } catch (err) {
       const errors = err?.data?.errors

@@ -4,6 +4,7 @@ import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { toastWhatsApp } from '../lib/whatsapp'
 
 import usePermission from '../hooks/usePermission'
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
@@ -197,10 +198,7 @@ function SaleForm() {
 
     try {
       const res = await createSale(body).unwrap()
-      toast.success(
-        `Sale saved. Invoice ${res.data.invoice?.number ?? ''} created. ` +
-          (phones.length ? `Bill sent to ${phones.length} number${phones.length === 1 ? '' : 's'} on WhatsApp.` : 'The bill was not sent on WhatsApp.')
-      )
+      toastWhatsApp(`Sale saved. Invoice ${res.data.invoice?.number ?? ''} created.`, 'Bill', res.whatsapp?.sent, res.whatsapp?.failed)
       navigate(`/sales/${res.data.id}`)
     } catch (err) {
       if (err?.status === 422 && err.data?.errors) {

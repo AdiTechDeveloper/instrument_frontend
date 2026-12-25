@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Plus, Trash2 } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { toastWhatsApp } from '../../lib/whatsapp'
 
 import Modal from '../ui/Modal'
 import usePhonePicker, { customerContacts } from '../../hooks/usePhonePicker'
@@ -60,13 +60,7 @@ export default function RepairInvoiceModal({ repair, onClose }) {
         // Who gets the bill on WhatsApp; empty = not sent
         phones: chosen,
       }).unwrap()
-      const sent = res.data.bill_sent_to
-      toast.success(
-        chosen.length === 0
-          ? `Repair invoice ${res.data.number} created. The bill was not sent on WhatsApp.`
-          : `Repair invoice ${res.data.number} created. Bill sent to ${sent} number${sent === 1 ? '' : 's'} on WhatsApp.`,
-        { duration: 6000 }
-      )
+      toastWhatsApp(`Repair invoice ${res.data.number} created.`, 'Bill', res.data.bill_sent_to ?? 0, res.data.bill_failed ?? 0)
       onClose()
     } catch (err) {
       if (err?.data?.errors) setErrors(Object.fromEntries(Object.entries(err.data.errors).map(([k, v]) => [k, v[0]])))

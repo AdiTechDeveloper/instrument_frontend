@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { toastWhatsApp } from '../../lib/whatsapp'
 
 import { formatDate, money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
@@ -132,10 +133,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
         accessories: chosenAcc.map((l) => ({ item_id: l.acc.item_id, qty: Number(l.qty), unit_price: l.unit_price })),
         phones,
       }).unwrap()
-      toast.success(
-        `Sold. Tax invoice ${res.data.invoice?.number ?? ''} created. ` +
-          (phones.length ? `Sale message and bill sent to ${phones.length} number${phones.length === 1 ? '' : 's'} on WhatsApp.` : 'Nothing was sent on WhatsApp.')
-      )
+      toastWhatsApp(`Sold. Tax invoice ${res.data.invoice?.number ?? ''} created.`, 'Bill', res.whatsapp?.sent, res.whatsapp?.failed)
       navigate(`/sales/${res.data.id}`)
     } catch (err) {
       if (err?.status === 422 && err.data?.errors) {
