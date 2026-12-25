@@ -2,56 +2,41 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { useSendDispatchProofMutation } from '../../../features/dispatch/dispatchApi'
-import { phoneDigits } from '../../lib/inputFilters'
 import Modal from '../ui/Modal'
+import usePhonePicker, { uniqueContacts } from '../../hooks/usePhonePicker'
+import PhonePicker from '../ui/PhonePicker'
 
-const MOBILE = /^[6-9]\d{9}$/
 const MAX = 5
 
 /** The customer's numbers on this dispatch (mobiles only), each once. The OTP numbers are ticked; without them the OT contact and doctor. */
 function suggestions(d) {
   const h = d.movement?.hospital
   const doctor = d.movement?.doctor
-  const list = [
+  const unique = uniqueContacts([
     { phone: d.otp_phone_1, label: 'OTP number 1', otp: true },
     { phone: d.otp_phone_2, label: 'OTP number 2', otp: true },
     { phone: h?.ot_contact_phone, label: `OT contact${h?.ot_contact_name ? ` (${h.ot_contact_name})` : ''}` },
     { phone: h?.phone, label: 'Hospital phone' },
     { phone: doctor?.phone, label: `Doctor${doctor?.name ? ` (${doctor.name})` : ''}` },
-  ].filter((c) => c.phone && MOBILE.test(c.phone))
-  const seen = new Set()
-  const unique = list.filter((c) => (seen.has(c.phone) ? false : seen.add(c.phone)))
+  ])
   const hasOtp = unique.some((c) => c.otp)
   return unique.map((c) => ({ ...c, checked: hasOtp ? Boolean(c.otp) : c.label !== 'Hospital phone' || !unique.some((x) => x.label.startsWith('OT contact')) }))
 }
 
 // Office: send the booking proof photos (porter / courier / other) to the customer on WhatsApp, and to any other number.
 export default function SendProofModal({ dispatch: d, onClose }) {
-  const [contacts, setContacts] = useState(() => suggestions(d))
-  const [extra, setExtra] = useState('')
+  const picker = usePhonePicker(() => suggestions(d))
   const [error, setError] = useState('')
   const [send, { isLoading }] = useSendDispatchProofMutation()
-  const chosen = contacts.filter((c) => c.checked).map((c) => c.phone)
-
-  const toggle = (phone) => setContacts((list) => list.map((c) => (c.phone === phone ? { ...c, checked: !c.checked } : c)))
-
-  const addExtra = () => {
-    const phone = extra.trim()
-    if (!MOBILE.test(phone)) return setError('Enter a 10-digit mobile number (starting with 6, 7, 8 or 9).')
-    if (contacts.some((c) => c.phone === phone)) {
-      setContacts((list) => list.map((c) => (c.phone === phone ? { ...c, checked: true } : c)))
-    } else {
-      setContacts((list) => [...list, { phone, label: 'Added number', checked: true }])
-    }
-    setExtra('')
-    setError('')
-  }
+  const { chosen } = picker
 
   const submit = async (e) => {
     e.preventDefault()
-    if (extra.trim()) return setError('Press "Add" to add the typed number, or clear the box.')
+    const pending = picker.check()
+    if (pending) return setError(pending)
     if (chosen.length === 0) return setError('Choose at least one number.')
     if (chosen.length > MAX) return setError(`At most ${MAX} numbers at a time.`)
+    setError('')
     try {
       const res = await send({ id: d.id, phones: chosen }).unwrap()
       toast.success(`Proof sent to ${res.sent} number${res.sent === 1 ? '' : 's'}.`)
@@ -70,33 +55,7 @@ export default function SendProofModal({ dispatch: d, onClose }) {
           {' '}<span className="font-medium">View proof</span> button that opens the {d.proofs.length} proof photo{d.proofs.length === 1 ? '' : 's'}.
         </p>
 
-        <fieldset className="space-y-2">
-          <legend className="label mb-1.5 block">Send to</legend>
-          {contacts.length === 0 && <p className="text-sm text-slate-500">No mobile number on this dispatch. Add one below.</p>}
-          {contacts.map((c) => (
-            <label key={c.phone} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={c.checked} onChange={() => toggle(c.phone)} />
-              <span className="font-medium text-slate-900">{c.phone}</span>
-              <span className="text-slate-500">· {c.label}</span>
-            </label>
-          ))}
-        </fieldset>
-
-        <div>
-          <label htmlFor={`proof-extra-${d.id}`} className="label mb-1.5 block">Another number</label>
-          <div className="flex gap-2">
-            <input
-              id={`proof-extra-${d.id}`}
-              value={extra}
-              inputMode="numeric"
-              onChange={(e) => setExtra(phoneDigits(e.target.value))}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExtra() } }}
-              placeholder="10-digit mobile"
-              className="input"
-            />
-            <button type="button" onClick={addExtra} className="btn btn-secondary">Add</button>
-          </div>
-        </div>
+        <PhonePicker picker={picker} id={`proof-extra-${d.id}`} emptyText="No mobile number on this dispatch. Add one below." />
 
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
 

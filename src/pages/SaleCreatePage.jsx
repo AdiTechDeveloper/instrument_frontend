@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useFocusFirstError from '../hooks/useFocusFirstError'
 import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate } from 'react-router-dom'
@@ -18,6 +18,8 @@ import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
 import { AMC_CHOICES, amcMonthsOf, periodEnd, reminderLeadError, visitDatesError } from '../lib/sales'
 import useReminderLead from '../hooks/useReminderLead'
+import usePhonePicker, { customerContacts } from '../hooks/usePhonePicker'
+import PhonePicker from '../componenets/ui/PhonePicker'
 import ReminderLeadSelect from '../componenets/sales/ReminderLeadSelect'
 import VisitDatesInput from '../componenets/sales/VisitDatesInput'
 
@@ -72,13 +74,21 @@ function SaleForm() {
   }))
   useFocusFirstError(errors)
 
-  const { data: hospitals } = useGetHospitalOptionsQuery()
-  const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
+  // with_phones: the hospital's / doctor's numbers for the bill on WhatsApp
+  const { data: hospitals } = useGetHospitalOptionsQuery({ with_phones: 1 })
+  const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId, with_phones: 1 }, { skip: !hospitalId })
   const { data: productData } = useGetProductOptionsQuery({ is_active: true })
   const { data: stockData } = useGetBatchStocksQuery({ per_page: 100 })
   const [createSale, { isLoading }] = useCreateSaleMutation()
 
   const activeHospitals = (hospitals?.data ?? []).filter((h) => !h.label.endsWith('(inactive)'))
+
+  // Bill numbers: follow the chosen hospital and doctor; numbers added by hand stay
+  const picker = usePhonePicker([])
+  const { chosen: phones, reset: resetPhones } = picker
+  const hospital = (hospitals?.data ?? []).find((h) => String(h.value) === String(hospitalId))
+  const doctor = (doctors?.data ?? []).find((d) => String(d.value) === String(doctorId))
+  useEffect(() => resetPhones(customerContacts(hospital, doctor)), [hospital, doctor, resetPhones])
   const products = useMemo(() => Object.fromEntries((productData?.data ?? []).map((p) => [String(p.value), p])), [productData])
   const stock = useMemo(
     () => (stockData?.data ?? []).filter((s) => s.product.is_active).map((s) => ({ ...s, id: String(s.product.id) })),
@@ -153,6 +163,7 @@ function SaleForm() {
       else if (a.product_id && q > onHand) e[`accessories.${i}.qty`] = `Only ${onHand} in stock`
       if (!isMoney(a.unit_price)) e[`accessories.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
     })
+    if (phones.length > 5) e.phones = 'At most 5 numbers.'
     return e
   }
 
@@ -160,7 +171,10 @@ function SaleForm() {
     ev.preventDefault()
     const e = validate()
     setErrors(e)
-    if (Object.keys(e).length) return
+    // A typed number not added yet: the message shows under the number box and goes once it is added
+    const pendingPhone = picker.check()
+    if (pendingPhone) picker.setError(pendingPhone)
+    if (Object.keys(e).length || pendingPhone) return
 
     const body = {
       hospital_id: Number(hospitalId),
@@ -178,11 +192,15 @@ function SaleForm() {
         ...(l.amc_visit_dates && Number(l.amc_services) > 0 && amcMonthsOf(l) > 0 ? { amc_visit_dates: l.amc_visit_dates } : {}),
       })),
       accessories: accessories.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), unit_price: a.unit_price })),
+      phones,
     }
 
     try {
       const res = await createSale(body).unwrap()
-      toast.success(`Sale saved. Invoice ${res.data.invoice?.number ?? ''} created.`)
+      toast.success(
+        `Sale saved. Invoice ${res.data.invoice?.number ?? ''} created. ` +
+          (phones.length ? `Bill sent to ${phones.length} number${phones.length === 1 ? '' : 's'} on WhatsApp.` : 'The bill was not sent on WhatsApp.')
+      )
       navigate(`/sales/${res.data.id}`)
     } catch (err) {
       if (err?.status === 422 && err.data?.errors) {
@@ -195,8 +213,9 @@ function SaleForm() {
   }
 
   // Errors that do not show under a field (e.g. company state missing, not enough stock)
-  const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_days|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.)/
+  const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_days|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.|phones)/
   const general = Object.entries(errors).filter(([k]) => !shown.test(k))
+  const phoneError = errors.phones ?? Object.entries(errors).find(([k]) => k.startsWith('phones.'))?.[1]
 
   return (
     <div>
@@ -401,6 +420,23 @@ function SaleForm() {
               <Plus size={14} /> Add accessory
             </button>
           </div>
+        </div>
+
+        <div className="card p-5">
+          {hospitalId ? (
+            <>
+              <PhonePicker
+                picker={picker}
+                id="sale-bill-extra"
+                legend="Send the bill on WhatsApp to"
+                emptyText="No mobile number saved for this hospital or doctor. Add one below, or leave it empty to send nothing."
+              />
+              {phoneError && <p className="mt-1 text-sm text-red-600">{phoneError}</p>}
+              <p className="mt-2 text-xs text-slate-500">Untick a number to skip it. With no number ticked, the bill is not sent.</p>
+            </>
+          ) : (
+            <p className="text-sm text-slate-500">Select the hospital to choose who gets the bill on WhatsApp.</p>
+          )}
         </div>
 
         <div className="card flex flex-wrap items-center justify-between gap-4 p-5">

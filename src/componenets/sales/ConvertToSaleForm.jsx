@@ -7,6 +7,8 @@ import { formatDate, money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
 import { AMC_CHOICES, amcMonthsOf, reminderLeadError, todayISO } from '../../lib/sales'
 import useReminderLead from '../../hooks/useReminderLead'
+import usePhonePicker, { customerContacts } from '../../hooks/usePhonePicker'
+import PhonePicker from '../ui/PhonePicker'
 import ReminderLeadSelect from './ReminderLeadSelect'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
@@ -25,6 +27,7 @@ const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</
  * Lent accessories (items without unit, or source.accessories) can be sold too: qty + price.
  * keep_warranty (standby keep): mode 'copy' = copy A's warranty / AMC dates (no inputs), 'from_standby' = enter months,
  * the warranty counts from the standby day.
+ * The sale message and the bill go on WhatsApp to the numbers ticked (none ticked = not sent).
  * convert: RTK mutation trigger ({ id, ...body }).
  */
 export default function ConvertToSaleForm({ source, products, atStatus, convert, isLoading, backTo, backLabel, title = 'Convert to sale', intro = null }) {
@@ -62,6 +65,8 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
+  const picker = usePhonePicker(() => customerContacts(source.hospital, source.doctor))
+  const { chosen: phones } = picker
 
   const patch = (i, p) => setLines((list) => list.map((l, j) => (j === i ? { ...l, ...p } : l)))
   const warrantyOf = (l) => Number(l.warranty_choice === 'custom' ? l.warranty_custom : l.warranty_choice)
@@ -100,8 +105,12 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
       if (services > 24) e[`units.${k}.amc_services`] = 'At most 24'
       else if (services > 0 && amc === 0) e[`units.${k}.amc_services`] = 'Set AMC months for the services'
     })
+    // A typed number not added yet: the message shows under the number box and goes once it is added
+    const pendingPhone = picker.check()
+    if (pendingPhone) picker.setError(pendingPhone)
+    else if (phones.length > 5) e.phones = 'At most 5 numbers.'
     setErrors(e)
-    if (Object.keys(e).length) return
+    if (Object.keys(e).length || pendingPhone) return
 
     try {
       const res = await convert({
@@ -121,8 +130,12 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
               }
         ),
         accessories: chosenAcc.map((l) => ({ item_id: l.acc.item_id, qty: Number(l.qty), unit_price: l.unit_price })),
+        phones,
       }).unwrap()
-      toast.success(`Sold. Tax invoice ${res.data.invoice?.number ?? ''} created.`)
+      toast.success(
+        `Sold. Tax invoice ${res.data.invoice?.number ?? ''} created. ` +
+          (phones.length ? `Sale message and bill sent to ${phones.length} number${phones.length === 1 ? '' : 's'} on WhatsApp.` : 'Nothing was sent on WhatsApp.')
+      )
       navigate(`/sales/${res.data.id}`)
     } catch (err) {
       if (err?.status === 422 && err.data?.errors) {
@@ -143,7 +156,8 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
     const k = chosenAcc.findIndex((l) => l.index === i)
     return k === -1 ? undefined : errors[`accessories.${k}.${field}`]
   }
-  const general = Object.entries(errors).filter(([k]) => !/^(units\.|invoice_date|reminder_lead_days|units$|accessories\.)/.test(k))
+  const general = Object.entries(errors).filter(([k]) => !/^(units\.|invoice_date|reminder_lead_days|units$|accessories\.|phones)/.test(k))
+  const phoneError = errors.phones ?? Object.entries(errors).find(([k]) => k.startsWith('phones.'))?.[1]
   const what = [chosen.length && `${chosen.length} unit${chosen.length === 1 ? '' : 's'}`, chosenAcc.length && `${chosenAcc.length} accessor${chosenAcc.length === 1 ? 'y' : 'ies'}`]
     .filter(Boolean)
     .join(' + ')
@@ -292,6 +306,17 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
             ))}
           </div>
         )}
+
+        <div className="card p-5">
+          <PhonePicker
+            picker={picker}
+            id={`sale-extra-${source.id}`}
+            legend="Send the sale message and the bill on WhatsApp to"
+            emptyText="No mobile number saved for this hospital or doctor. Add one below, or leave it empty to send nothing."
+          />
+          {phoneError && <p className="mt-1 text-sm text-red-600">{phoneError}</p>}
+          <p className="mt-2 text-xs text-slate-500">Untick a number to skip it. With no number ticked, nothing is sent.</p>
+        </div>
 
         <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="text-sm">

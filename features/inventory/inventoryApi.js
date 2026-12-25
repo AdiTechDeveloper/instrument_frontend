@@ -70,7 +70,8 @@ export const inventoryApi = baseApi.injectEndpoints({
     // Cancel the job before the pickup (the machines stay with the customer)
     cancelRepair: build.mutation({
       query: ({ id, reason }) => ({ url: `/repairs/${id}/cancel`, method: 'post', data: { reason } }),
-      invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }],
+      // Its standby units at the office go back to stock and the standby case may close
+      invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }, 'Standby', 'BatchStock'],
     }),
 
     // A machine booked "to identify" reached the office: { unit_id } (found by serial) or { product_id, mfr_serial_no } (new)

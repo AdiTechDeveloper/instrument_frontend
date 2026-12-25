@@ -248,12 +248,16 @@ export default function RepairDetailPage() {
       {cancelling && (
         <ReasonModal
           title="Cancel this repair"
-          intro="Only before anything is collected. The machines simply stay with the customer."
+          intro={
+            r.standby_case?.status === 'open'
+              ? 'Only before anything is collected. The machines simply stay with the customer. Standby units still at the office go back to stock now (a delivery not made yet is called off); units already at the hospital must be picked up, then close the standby case.'
+              : 'Only before anything is collected. The machines simply stay with the customer.'
+          }
           confirmText="Cancel repair"
           danger
           onSubmit={async (reason) => {
-            await cancelRepair({ id: r.id, reason }).unwrap()
-            toast.success('Repair cancelled.')
+            const res = await cancelRepair({ id: r.id, reason }).unwrap()
+            toast.success(res.message || 'Repair cancelled.', { duration: 7000 })
           }}
           onClose={() => setCancelling(false)}
         />

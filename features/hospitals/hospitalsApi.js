@@ -15,7 +15,8 @@ export const hospitalsApi = baseApi.injectEndpoints({
 
     // Used in the doctor form
     getHospitalOptions: build.query({
-      query: () => ({ url: '/hospitals/options' }),
+      // { with_phones: 1 }: phone, OT contact (users who can make a sale), for the bill numbers
+      query: (params) => ({ url: '/hospitals/options', params }),
       providesTags: [LIST],
     }),
 

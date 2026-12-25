@@ -4,6 +4,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import Modal from '../ui/Modal'
+import usePhonePicker, { customerContacts } from '../../hooks/usePhonePicker'
+import PhonePicker from '../ui/PhonePicker'
 import { useCreateRepairInvoiceMutation } from '../../../features/service/serviceApi'
 import { money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
@@ -24,6 +26,8 @@ export default function RepairInvoiceModal({ repair, onClose }) {
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
   const [create, { isLoading }] = useCreateRepairInvoiceMutation()
+  const picker = usePhonePicker(() => customerContacts(repair.hospital, repair.doctor))
+  const { chosen } = picker
   const underWarranty = repair.warranty?.under_warranty || repair.warranty?.under_amc
 
   const patch = (i, p) => setLines((l) => l.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -41,16 +45,28 @@ export default function RepairInvoiceModal({ repair, onClose }) {
       if (!/^\d+(\.\d{1,2})?$/.test(l.rate)) e[`lines.${i}.rate`] = 'Enter the rate'
       if (l.hsn_code && !/^\d{4,8}$/.test(l.hsn_code)) e[`lines.${i}.hsn_code`] = '4-8 digits'
     })
+    // A typed number not added yet: the message shows under the number box and goes once it is added
+    const pending = picker.check()
+    if (pending) picker.setError(pending)
+    else if (chosen.length > 5) e.phones = 'At most 5 numbers.'
     setErrors(e)
-    if (Object.keys(e).length) return
+    if (Object.keys(e).length || pending) return
     try {
       const res = await create({
         id: repair.id,
         invoice_date: date,
         notes: notes.trim() || null,
         lines: lines.map((l) => ({ description: l.description.trim(), hsn_code: l.hsn_code || null, qty: Number(l.qty), rate: l.rate, gst_rate: l.gst_rate || '0' })),
+        // Who gets the bill on WhatsApp; empty = not sent
+        phones: chosen,
       }).unwrap()
-      toast.success(`Repair invoice ${res.data.number} created.`)
+      const sent = res.data.bill_sent_to
+      toast.success(
+        chosen.length === 0
+          ? `Repair invoice ${res.data.number} created. The bill was not sent on WhatsApp.`
+          : `Repair invoice ${res.data.number} created. Bill sent to ${sent} number${sent === 1 ? '' : 's'} on WhatsApp.`,
+        { duration: 6000 }
+      )
       onClose()
     } catch (err) {
       if (err?.data?.errors) setErrors(Object.fromEntries(Object.entries(err.data.errors).map(([k, v]) => [k, v[0]])))
@@ -107,6 +123,14 @@ export default function RepairInvoiceModal({ repair, onClose }) {
             </div>
           ))}
           <button type="button" onClick={() => setLines((l) => [...l, { ...EMPTY }])} disabled={lines.length >= 30} className="btn btn-secondary btn-sm"><Plus size={14} /> Add line</button>
+        </div>
+        <div className="rounded-lg border p-3">
+          <PhonePicker picker={picker} id={`bill-extra-${repair.id}`} legend="Send the bill on WhatsApp to" emptyText="No mobile number saved for this hospital or doctor. Add one below." />
+          <p className="mt-2 text-xs text-slate-500">
+            {chosen.length
+              ? `The bill (with a link to the PDF) goes to ${chosen.length} number${chosen.length === 1 ? '' : 's'}. Untick a number to leave it out.`
+              : 'No number ticked: the bill will not be sent on WhatsApp.'}
+          </p>
         </div>
         <div className="flex items-center justify-between border-t pt-4">
           <span className="text-sm">Total with GST (approx.): <span className="font-semibold">{money(total)}</span></span>
