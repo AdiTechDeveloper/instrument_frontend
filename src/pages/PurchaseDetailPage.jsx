@@ -72,6 +72,7 @@ export default function PurchaseDetailPage() {
   }
 
   const unitCount = p.items.reduce((n, i) => n + i.units.length, 0)
+  const packCount = p.items.reduce((n, i) => n + (i.pack_count ?? 0), 0)
 
   return (
     <div className="space-y-4">
@@ -95,6 +96,15 @@ export default function PurchaseDetailPage() {
             className="btn btn-primary"
           >
             <Printer size={16} /> {printing === 'all' ? 'Preparing...' : `Print all labels (${unitCount})`}
+          </button>
+        )}
+        {packCount > 0 && (
+          <button
+            onClick={() => print('packs', `/purchases/${p.id}/labels?packs=1`)}
+            disabled={printing !== null}
+            className={`btn ${unitCount > 0 ? 'btn-secondary' : 'btn-primary'}`}
+          >
+            <Printer size={16} /> {printing === 'packs' ? 'Preparing...' : `Print pack labels (${packCount})`}
           </button>
         )}
         </div>
@@ -156,7 +166,24 @@ export default function PurchaseDetailPage() {
           </div>
 
           {item.product.type === 'batch' ? (
-            <p className="px-5 py-3 text-sm text-slate-500">Added to accessories stock.</p>
+            <div className="px-5 py-3 text-sm">
+              <p className="text-slate-500">
+                Added to accessories stock: {item.pack_count} {item.pack_count === 1 ? 'pack' : 'packs'}, each with its own code and QR label.
+              </p>
+              {item.packs?.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {item.packs.map((pk) => (
+                    <span key={pk.id} className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs">
+                      {pk.code}
+                      {pk.status !== 'in_stock' && <span className="font-sans text-[11px] text-slate-500">· {pk.status_label}</span>}
+                    </span>
+                  ))}
+                  {item.pack_count > item.packs.length && (
+                    <span className="text-xs text-slate-500">+{item.pack_count - item.packs.length} more</span>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="overflow-x-auto">
             <table className="data-table">

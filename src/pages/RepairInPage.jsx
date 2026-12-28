@@ -227,6 +227,7 @@ export default function RepairInPage() {
       stockAccessoriesBody(standbyAcc).forEach((a, k) => {
         fd.append(`standby_accessories[${k}][product_id]`, a.product_id)
         fd.append(`standby_accessories[${k}][qty]`, a.qty)
+        for (const c of a.pack_codes ?? []) fd.append(`standby_accessories[${k}][pack_codes][]`, c)
       })
       if (machines.length > 1) fd.append('standby_for', standbyFor)
       if (standbyBack) fd.append('standby_expected_return', standbyBack)

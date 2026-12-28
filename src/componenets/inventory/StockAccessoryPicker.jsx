@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { Plus, X } from 'lucide-react'
 
 import { useGetBatchStocksQuery } from '../../../features/inventory/inventoryApi'
+import { addScannedPack, removeScannedPack } from '../../lib/accessories'
+import PackScanInput, { PackCodes } from './PackScanInput'
 
 // Digits and one dot only, up to 2 decimals
 const priceInput = (v) => {
@@ -14,7 +16,8 @@ const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</
 /**
  * Accessories from our stock without serials (pedal, cable, lens...) with qty, for a demo / standby / emergency.
  * They leave stock on save; when they come back the office counts them with "Count accessories back".
- * value: [{ key, product_id, qty, unit_price? }]. errors: server / form errors, keys `${field}.${i}.product_id|qty|unit_price`.
+ * Each pack has its own QR label: a scanned pack joins its accessory's line (those packs go; the rest are the oldest).
+ * value: [{ key, product_id, qty, unit_price?, pack_codes? }]. errors: server / form errors, keys `${field}.${i}.product_id|qty|unit_price`.
  * withPrice: price per piece (before GST) for the demo proforma.
  */
 export default function StockAccessoryPicker({
@@ -38,6 +41,15 @@ export default function StockAccessoryPicker({
         <span className="label">Accessories from stock (optional)</span>
         <span className="text-xs text-slate-500">{hint}</span>
       </div>
+      <PackScanInput
+        hint="Optional: scan the packs that go. Without a scan the oldest packs in stock go."
+        onPack={(pack) => {
+          const next = addScannedPack(value, pack, withPrice ? { unit_price: '' } : {})
+          if (typeof next === 'string') return next
+          if (next.length > 30) return 'At most 30 accessories.'
+          onChange(next)
+        }}
+      />
       {value.map((a, i) => {
         const onHand = stock.find((s) => s.id === String(a.product_id))?.qty_on_hand
         return (
@@ -45,7 +57,7 @@ export default function StockAccessoryPicker({
             <div className={withPrice ? 'col-span-12 sm:col-span-5' : 'col-span-7'}>
               <select
                 value={a.product_id}
-                onChange={(e) => patch(i, { product_id: e.target.value })}
+                onChange={(e) => patch(i, { product_id: e.target.value, pack_codes: [] })}
                 className={`input ${errors[`${field}.${i}.product_id`] ? 'input-error' : ''}`}
               >
                 <option value="">Select accessory</option>
@@ -56,6 +68,8 @@ export default function StockAccessoryPicker({
                 ))}
               </select>
               <Err msg={errors[`${field}.${i}.product_id`]} />
+              <PackCodes codes={a.pack_codes} onRemove={(c) => onChange(removeScannedPack(value, i, c))} />
+              <Err msg={errors[`${field}.${i}.pack_codes`]} />
             </div>
             <div className={withPrice ? 'col-span-4 sm:col-span-2' : 'col-span-3'}>
               <input

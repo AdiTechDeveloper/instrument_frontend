@@ -15,6 +15,7 @@ import {
 } from '../../features/inventory/inventoryApi'
 import Pagination from '../componenets/ui/Pagination'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
+import PacksModal from '../componenets/inventory/PacksModal'
 import { holderText } from '../lib/holder'
 import { formatDate } from '../lib/download'
 
@@ -250,7 +251,9 @@ function UnitsTable({ tab, rows, q, hasFilters }) {
 }
 
 function BatchTable({ rows, q, hasFilters }) {
+  const [packsOf, setPacksOf] = useState(null)
   return (
+    <>
     <table className={`data-table ${q.isFetching ? 'opacity-60' : ''}`}>
       <thead>
         <tr>
@@ -259,15 +262,19 @@ function BatchTable({ rows, q, hasFilters }) {
           <th className="px-4 py-3">Category</th>
           <th className="px-4 py-3 text-right">On hand</th>
           <th className="px-4 py-3 text-right">Reorder level</th>
+          <th className="px-4 py-3 text-right">Packs</th>
         </tr>
       </thead>
       <tbody>
-        <StateRows q={q} rows={rows} colSpan={5} empty={hasFilters ? 'No accessories match your filters.' : 'No batch products yet.'} />
+        <StateRows q={q} rows={rows} colSpan={6} empty={hasFilters ? 'No accessories match your filters.' : 'No batch products yet.'} />
         {!q.isLoading && !q.isError && rows.map((r) => (
           <tr key={r.product.id} className="border-t">
             <td className="px-4 py-3">
               <div className="font-medium">{r.product.name}</div>
-              <div className="text-xs text-slate-500">{r.product.model_number}</div>
+              <div className="text-xs text-slate-500">
+                {r.product.model_number}
+                {r.product.pack_size ? ` · Pack of ${r.product.pack_size}` : ''}
+              </div>
             </td>
             <td className="px-4 py-3">{r.product.manufacturer ?? '-'}</td>
             <td className="px-4 py-3">
@@ -279,10 +286,15 @@ function BatchTable({ rows, q, hasFilters }) {
               {r.is_low && <span className="badge ml-2 bg-red-50 text-red-700">Low</span>}
             </td>
             <td className="px-4 py-3 text-right text-slate-600">{r.reorder_level ?? '-'}</td>
+            <td className="px-4 py-3 text-right">
+              <button onClick={() => setPacksOf(r)} className="link-action">Codes & labels</button>
+            </td>
           </tr>
         ))}
       </tbody>
     </table>
+    {packsOf && <PacksModal stock={packsOf} onClose={() => setPacksOf(null)} />}
+    </>
   )
 }
 

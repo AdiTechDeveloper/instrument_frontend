@@ -15,6 +15,8 @@ import {
 import { useCreateSaleMutation } from '../../features/sales/salesApi'
 import { useCreateBuybackMutation } from '../../features/inventory/inventoryApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
+import PackScanInput, { PackCodes } from '../componenets/inventory/PackScanInput'
+import { addScannedPack, removeScannedPack } from '../lib/accessories'
 import { money } from '../lib/download'
 import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../lib/price'
 import { numberRange } from '../lib/inputFilters'
@@ -73,7 +75,7 @@ export function SaleForm({ buyback = null }) {
   const [leadDays, setLeadDays] = useReminderLead(draft?.leadDays ?? null)
   const [notes, setNotes] = useState(draft?.notes ?? '')
   const [units, setUnits] = useState(draft?.units ?? []) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
-  const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty, unit_price }
+  const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty, unit_price, pack_codes? }
   const [errors, setErrors] = useState({})
   const { newOption, onSelect } = useAddNew(draftKey, () => ({
     hospitalId,
@@ -170,6 +172,7 @@ export function SaleForm({ buyback = null }) {
       const onHand = stock.find((s) => s.id === a.product_id)?.qty_on_hand ?? 0
       if (!Number.isInteger(q) || q < 1) e[`accessories.${i}.qty`] = 'Enter 1 or more'
       else if (a.product_id && q > onHand) e[`accessories.${i}.qty`] = `Only ${onHand} in stock`
+      else if (q < (a.pack_codes?.length ?? 0)) e[`accessories.${i}.qty`] = `${a.pack_codes.length} packs are scanned: qty must be at least ${a.pack_codes.length}`
       if (!isOptionalMoney(a.unit_price)) e[`accessories.${i}.unit_price`] = OPTIONAL_PRICE_ERROR
     })
     return e
@@ -196,7 +199,12 @@ export function SaleForm({ buyback = null }) {
         // Only when the office changed the dates; otherwise the backend spaces them evenly
         ...(l.amc_visit_dates && Number(l.amc_services) > 0 && amcMonthsOf(l) > 0 ? { amc_visit_dates: l.amc_visit_dates } : {}),
       })),
-      accessories: accessories.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), unit_price: priceOrNull(a.unit_price) })),
+      accessories: accessories.map((a) => ({
+        product_id: Number(a.product_id),
+        qty: Number(a.qty),
+        unit_price: priceOrNull(a.unit_price),
+        ...(a.pack_codes?.length ? { pack_codes: a.pack_codes } : {}),
+      })),
     }
 
     try {
@@ -425,6 +433,17 @@ export function SaleForm({ buyback = null }) {
             <h2 className="font-semibold">Accessories ({accessories.length})</h2>
             <span className="text-xs text-slate-500">Taken out of stock when the sale is saved.</span>
           </div>
+          <div className="border-b px-5 py-3">
+            <PackScanInput
+              hint="Optional: scan the packs you sell. Without a scan the oldest packs in stock go."
+              onPack={(pack) => {
+                const next = addScannedPack(accessories, pack, { unit_price: '' })
+                if (typeof next === 'string') return next
+                if (next.length > 50) return 'At most 50 accessories.'
+                setAccessories(next)
+              }}
+            />
+          </div>
           <div className="divide-y">
             {accessories.map((a, i) => {
               const onHand = stock.find((s) => s.id === a.product_id)?.qty_on_hand
@@ -432,7 +451,7 @@ export function SaleForm({ buyback = null }) {
                 <div key={a.key} className="grid gap-3 p-5 md:grid-cols-12">
                   <div className="md:col-span-5">
                     <label className="label mb-1.5 block">Accessory</label>
-                    <select value={a.product_id} onChange={(e) => patchAcc(i, { product_id: e.target.value })} className={`input ${errors[`accessories.${i}.product_id`] ? 'input-error' : ''}`}>
+                    <select value={a.product_id} onChange={(e) => patchAcc(i, { product_id: e.target.value, pack_codes: [] })} className={`input ${errors[`accessories.${i}.product_id`] ? 'input-error' : ''}`}>
                       <option value="">Select accessory</option>
                       {stock.map((s) => (
                         <option key={s.id} value={s.id} disabled={s.qty_on_hand < 1}>
@@ -441,6 +460,8 @@ export function SaleForm({ buyback = null }) {
                       ))}
                     </select>
                     <Err msg={errors[`accessories.${i}.product_id`]} />
+                    <PackCodes codes={a.pack_codes} onRemove={(c) => setAccessories((list) => removeScannedPack(list, i, c))} />
+                    <Err msg={errors[`accessories.${i}.pack_codes`]} />
                   </div>
                   <div className="md:col-span-2">
                     <label className="label mb-1.5 block">Qty {onHand !== undefined && <span className="text-slate-400">/ {onHand}</span>}</label>

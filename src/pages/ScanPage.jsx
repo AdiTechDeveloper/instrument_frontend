@@ -4,6 +4,7 @@ import { Camera, CameraOff, ScanLine, Undo } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { useLazyScanLookupQuery, useReverseUnitMutation, useScanActionMutation } from '../../features/dispatch/dispatchApi'
+import { useLazyLookupPackQuery } from '../../features/inventory/inventoryApi'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
 import { holderText } from '../lib/holder'
@@ -12,6 +13,38 @@ import usePermission from '../hooks/usePermission'
 import useQrCamera from '../hooks/useQrCamera'
 
 const READER_ID = 'qr-reader'
+
+// An accessory pack's code (its own QR label), e.g. OCUL-P-000012; anything else is a machine serial.
+const isPackCode = (text) => /-P-\d+$/i.test(text.trim())
+
+/** What a scanned accessory pack is and where it is. */
+function PackCard({ pack }) {
+  return (
+    <div className="card space-y-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-mono text-lg font-semibold">{pack.code}</div>
+          <div className="text-sm text-slate-600">
+            {pack.product?.name}
+            {pack.product?.pack_size ? ` · Pack of ${pack.product.pack_size}` : ''}
+          </div>
+        </div>
+        <span className="badge badge-gray">{pack.status_label}</span>
+      </div>
+      <Row label="Accessory pack">{pack.product?.model_number}</Row>
+      {pack.movement ? (
+        <Row label={pack.status === 'sold' ? 'Sold on' : pack.status === 'missing' ? 'Lost on' : 'Out on'}>
+          <Link to={`/movements/${pack.movement.id}`} className="link-action">
+            {pack.movement.label} #{pack.movement.id}{pack.movement.hospital ? ` · ${pack.movement.hospital}` : ''}
+          </Link>
+        </Row>
+      ) : (
+        pack.status === 'in_stock' && <Row label="Where">In our stock (office)</Row>
+      )}
+      {pack.purchase && <Row label="Purchase">{pack.purchase.invoice_no}</Row>}
+    </div>
+  )
+}
 
 function Row({ label, children }) {
   if (!children) return null
@@ -66,6 +99,8 @@ export default function ScanPage() {
   const inputRef = useRef(null)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState(null)
+  const [pack, setPack] = useState(null)
+  const [lookupPack, packState] = useLazyLookupPackQuery()
   const [note, setNote] = useState('')
   const [reverseReason, setReverseReason] = useState(null) // null = closed
 
@@ -78,6 +113,19 @@ export default function ScanPage() {
     if (!q) return
     setNote('')
     setReverseReason(null)
+    if (isPackCode(q)) {
+      setResult(null)
+      try {
+        setPack((await lookupPack(q).unwrap()).data)
+        setQuery('')
+      } catch (err) {
+        setPack(null)
+        toast.error(err?.status === 404 ? `No pack with code "${q}".` : 'Could not look up the pack.')
+      }
+      inputRef.current?.focus()
+      return
+    }
+    setPack(null)
     try {
       const res = await lookup(q).unwrap()
       setResult(res.data)
@@ -95,11 +143,18 @@ export default function ScanPage() {
   const urlQ = searchParams.get('q')
   useEffect(() => {
     if (!urlQ) return
+    if (isPackCode(urlQ)) {
+      lookupPack(urlQ)
+        .unwrap()
+        .then((res) => setPack(res.data))
+        .catch(() => toast.error(`No pack with code "${urlQ}".`))
+      return
+    }
     lookup(urlQ)
       .unwrap()
       .then((res) => setResult(res.data))
       .catch(() => {}) // the interceptor toasts the 404
-  }, [urlQ, lookup])
+  }, [urlQ, lookup, lookupPack])
 
   const doAction = async (action) => {
     if (action.key === 'check' && action.to === 'under_repair' && !note.trim()) {
@@ -156,12 +211,13 @@ export default function ScanPage() {
             placeholder="Scan, or type our serial / the serial on the machine's plate"
             className="input font-mono"
           />
-          <button type="submit" disabled={isFetching || !query.trim()} className="btn btn-primary">
-            <ScanLine size={16} /> {isFetching ? '...' : 'Find'}
+          <button type="submit" disabled={isFetching || packState.isFetching || !query.trim()} className="btn btn-primary">
+            <ScanLine size={16} /> {isFetching || packState.isFetching ? '...' : 'Find'}
           </button>
         </form>
         <p className="text-xs text-slate-500">
           Label torn? Type our serial (printed under the QR) or the manufacturer serial from the machine&rsquo;s own plate.
+          An accessory pack&rsquo;s label shows its code (e.g. OCUL-P-000012).
         </p>
 
         <button onClick={camera.on ? camera.stop : camera.start} className="btn btn-secondary w-full">
@@ -169,6 +225,8 @@ export default function ScanPage() {
         </button>
         {camera.on && <div id={READER_ID} className="overflow-hidden rounded-lg" />}
       </div>
+
+      {pack && <PackCard pack={pack} />}
 
       {u && (
         <div className="card space-y-4 p-4">

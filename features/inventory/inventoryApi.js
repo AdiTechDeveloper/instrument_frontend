@@ -72,6 +72,16 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (params) => ({ url: '/batch-stocks', params }),
       providesTags: [BATCH],
     }),
+    // One pack of an accessory by its scanned / typed code (each pack has its own QR label). The caller shows a 404.
+    lookupPack: build.query({
+      query: (code) => ({ url: '/packs/lookup', params: { code }, skipGlobalError: true }),
+      keepUnusedDataFor: 0,
+    }),
+    // Packs of one accessory. params: { productId, status, search, page, per_page }
+    getProductPacks: build.query({
+      query: ({ productId, ...params }) => ({ url: `/products/${productId}/packs`, params }),
+      providesTags: [BATCH],
+    }),
 
     // ---- Repairs
     getRepairs: build.query({
@@ -136,6 +146,8 @@ export const {
   useLazyLookupUnitQuery,
   useGetUnitStatusesQuery,
   useGetBatchStocksQuery,
+  useLazyLookupPackQuery,
+  useGetProductPacksQuery,
   useGetLowStockQuery,
   useGetRepairsQuery,
   useGetRepairQuery,
