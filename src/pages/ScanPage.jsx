@@ -153,13 +153,16 @@ export default function ScanPage() {
             onChange={(e) => setQuery(e.target.value)}
             autoFocus
             maxLength={100}
-            placeholder="Scan with USB scanner or type serial"
+            placeholder="Scan, or type our serial / the serial on the machine's plate"
             className="input font-mono"
           />
           <button type="submit" disabled={isFetching || !query.trim()} className="btn btn-primary">
             <ScanLine size={16} /> {isFetching ? '...' : 'Find'}
           </button>
         </form>
+        <p className="text-xs text-slate-500">
+          Label torn? Type our serial (printed under the QR) or the manufacturer serial from the machine&rsquo;s own plate.
+        </p>
 
         <button onClick={camera.on ? camera.stop : camera.start} className="btn btn-secondary w-full">
           {camera.on ? <><CameraOff size={16} /> Stop camera</> : <><Camera size={16} /> Scan with camera</>}

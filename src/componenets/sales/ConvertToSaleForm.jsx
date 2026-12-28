@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { toastWhatsApp } from '../../lib/whatsapp'
+import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../../lib/price'
 
 import { formatDate, money } from '../../lib/download'
 import { numberRange } from '../../lib/inputFilters'
@@ -14,7 +14,6 @@ import ReminderLeadSelect from './ReminderLeadSelect'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
-const isMoney = (v) => /^\d+(\.\d{1,2})?$/.test(v ?? '')
 const today = () => new Date().toISOString().slice(0, 10)
 const digits = (v, n) => v.replace(/\D/g, '').slice(0, n)
 const fmt = (d) => (d ? formatDate(d) : '-')
@@ -28,7 +27,8 @@ const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</
  * Lent accessories (items without unit, or source.accessories) can be sold too: qty + price.
  * keep_warranty (standby keep): mode 'copy' = copy A's warranty / AMC dates (no inputs), 'from_standby' = enter months,
  * the warranty counts from the standby day.
- * The sale message and the bill go on WhatsApp to the numbers ticked (none ticked = not sent).
+ * The sale gets a delivery challan; its tax invoice is made later from the sale ("Make sale bill").
+ * The "sale confirmed" message goes on WhatsApp to the numbers ticked (none ticked = not sent).
  * convert: RTK mutation trigger ({ id, ...body }).
  */
 export default function ConvertToSaleForm({ source, products, atStatus, convert, isLoading, backTo, backLabel, title = 'Convert to sale', intro = null }) {
@@ -82,21 +82,22 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
     chosen.reduce((s, l) => s + Math.round((Number(l.unit_price) || 0) * gstOf(l)) / 100, 0) +
     chosenAcc.reduce((s, l) => s + Math.round(accValue(l) * accGst(l)) / 100, 0)
   const copies = (l) => l.item.keep_warranty?.mode === 'copy'
+  const pricesPending = chosen.some((l) => !hasPrice(l.unit_price)) || chosenAcc.some((l) => !hasPrice(l.unit_price))
 
   const submit = async (ev) => {
     ev.preventDefault()
     const e = {}
     const leadError = reminderLeadError(leadDays)
     if (leadError) e.reminder_lead_days = leadError
-    if (!invoiceDate || invoiceDate > today()) e.invoice_date = 'Invoice date cannot be in the future'
+    if (!invoiceDate || invoiceDate > today()) e.invoice_date = 'Sale date cannot be in the future'
     if (chosen.length === 0 && chosenAcc.length === 0) e.units = 'Choose at least one unit or accessory to sell'
     chosenAcc.forEach((l, k) => {
       const q = Number(l.qty)
       if (!Number.isInteger(q) || q < 1 || q > l.acc.pending) e[`accessories.${k}.qty`] = `1 to ${l.acc.pending}`
-      if (!isMoney(l.unit_price)) e[`accessories.${k}.unit_price`] = 'Enter the price (max 2 decimals)'
+      if (!isOptionalMoney(l.unit_price)) e[`accessories.${k}.unit_price`] = OPTIONAL_PRICE_ERROR
     })
     chosen.forEach((l, k) => {
-      if (!isMoney(l.unit_price)) e[`units.${k}.unit_price`] = 'Enter the price (max 2 decimals)'
+      if (!isOptionalMoney(l.unit_price)) e[`units.${k}.unit_price`] = OPTIONAL_PRICE_ERROR
       if (copies(l)) return
       const w = warrantyOf(l)
       if (l.warranty_choice === 'custom' && (!Number.isInteger(w) || w < 1 || w > 120)) e[`units.${k}.warranty_months`] = 'Warranty must be 1 to 120 months'
@@ -121,19 +122,19 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
         notes: notes.trim() || null,
         units: chosen.map((l) =>
           copies(l)
-            ? { unit_id: l.item.unit.id, unit_price: l.unit_price }
+            ? { unit_id: l.item.unit.id, unit_price: priceOrNull(l.unit_price) }
             : {
                 unit_id: l.item.unit.id,
-                unit_price: l.unit_price,
+                unit_price: priceOrNull(l.unit_price),
                 warranty_months: warrantyOf(l),
                 amc_months: amcMonthsOf(l),
                 amc_services: Number(l.amc_services || 0),
               }
         ),
-        accessories: chosenAcc.map((l) => ({ item_id: l.acc.item_id, qty: Number(l.qty), unit_price: l.unit_price })),
+        accessories: chosenAcc.map((l) => ({ item_id: l.acc.item_id, qty: Number(l.qty), unit_price: priceOrNull(l.unit_price) })),
         phones,
       }).unwrap()
-      toastWhatsApp(`Sold. Tax invoice ${res.data.invoice?.number ?? ''} created.`, 'Bill', res.whatsapp?.sent, res.whatsapp?.failed)
+      toast.success(`Sold, with delivery challan ${res.data.challan?.number ?? ''}. Make the sale bill from the sale when it is needed.`, { duration: 6000 })
       navigate(`/sales/${res.data.id}`)
     } catch (err) {
       if (err?.status === 422 && err.data?.errors) {
@@ -180,7 +181,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
 
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div>
-            <label className="label mb-1.5 block">Invoice date</label>
+            <label className="label mb-1.5 block">Sale date</label>
             <input type="date" max={today()} value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className={`input ${errors.invoice_date ? 'input-error' : ''}`} />
             <Err msg={errors.invoice_date} />
           </div>
@@ -208,7 +209,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
               </label>
               <div className="md:col-span-2">
                 <label className="label mb-1.5 block">Price (₹, before GST)</label>
-                <input inputMode="decimal" disabled={!l.selected} value={l.unit_price} onChange={(e) => patch(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${errFor(i, 'unit_price') ? 'input-error' : ''}`} />
+                <input inputMode="decimal" placeholder="Not known yet" disabled={!l.selected} value={l.unit_price} onChange={(e) => patch(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${errFor(i, 'unit_price') ? 'input-error' : ''}`} />
                 <Err msg={errFor(i, 'unit_price')} />
               </div>
               {copies(l) ? (
@@ -297,7 +298,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
                 </div>
                 <div className="md:col-span-3">
                   <label className="label mb-1.5 block">Price each (₹, before GST)</label>
-                  <input inputMode="decimal" disabled={!l.selected} value={l.unit_price} onChange={(e) => patchAcc(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${accErr(i, 'unit_price') ? 'input-error' : ''}`} />
+                  <input inputMode="decimal" placeholder="Not known yet" disabled={!l.selected} value={l.unit_price} onChange={(e) => patchAcc(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${accErr(i, 'unit_price') ? 'input-error' : ''}`} />
                   <Err msg={accErr(i, 'unit_price')} />
                 </div>
               </div>
@@ -309,7 +310,7 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
           <PhonePicker
             picker={picker}
             id={`sale-extra-${source.id}`}
-            legend="Send the sale message and the bill on WhatsApp to"
+            legend="Send the &quot;sale confirmed&quot; message on WhatsApp to"
             emptyText="No mobile number saved for this hospital or doctor. Add one below, or leave it empty to send nothing."
           />
           {phoneError && <p className="mt-1 text-sm text-red-600">{phoneError}</p>}
@@ -321,9 +322,17 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
             {errors.units && <p className="mb-1 text-red-600">{errors.units}</p>}
             <p>Taxable: <span className="font-semibold">{money(taxable)}</span> + GST approx. {money(tax)}</p>
             <p className="text-base">Total: <span className="font-semibold">{money(taxable + tax)}</span></p>
+            <p className="mt-2 max-w-md rounded-md bg-sky-50 px-3 py-2 text-xs text-sky-800">
+              A delivery challan is made now. The tax invoice is made from the sale with &ldquo;Make sale bill&rdquo; when it is needed.
+            </p>
+            {pricesPending && (
+              <p className="mt-2 max-w-md rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Some prices are empty. Enter them when you make the sale bill.
+              </p>
+            )}
           </div>
           <button type="submit" disabled={isLoading} className="btn btn-primary">
-            {isLoading ? 'Saving...' : `Sell ${what || 'nothing'} and create tax invoice`}
+            {isLoading ? 'Saving...' : `Sell ${what || 'nothing'}`}
           </button>
         </div>
       </form>

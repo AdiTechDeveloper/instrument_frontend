@@ -24,6 +24,8 @@ import {
   FileSpreadsheet,
   CalendarCheck,
   Sparkles,
+  FileText,
+  Repeat,
 } from "lucide-react";
 
 export const navGroups = [
@@ -47,6 +49,8 @@ export const navGroups = [
     title: "Sales",
     items: [
       { label: "Sales", to: "/sales", icon: Receipt, permission: "sales.view" },
+      { label: "Challans (bill pending)", to: "/challans", icon: FileText, permission: "sales.view" },
+      { label: "Buybacks", to: "/buybacks", icon: Repeat, permission: "sales.view" },
       { label: "Warranty & AMC", to: "/amc", icon: CalendarCheck, permission: "sales.view" },
       { label: "Demos", to: "/demos", icon: Presentation, permission: "demos.view" },
     ],

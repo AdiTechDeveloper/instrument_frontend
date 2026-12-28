@@ -1,6 +1,7 @@
 // Accessory helpers (used by forms and pages)
+import { isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from './price'
 
-/** Stock accessories form check: each line needs an accessory and qty 1+, no duplicates (withPrice: a price too). Returns an errors object. */
+/** Stock accessories form check: each line needs an accessory and qty 1+, no duplicates (withPrice: a valid price, or empty = not known yet). Returns an errors object. */
 export function checkStockAccessories(lines, field = 'accessories', withPrice = false) {
   const e = {}
   const seen = new Set()
@@ -10,14 +11,14 @@ export function checkStockAccessories(lines, field = 'accessories', withPrice = 
     seen.add(String(a.product_id))
     const q = Number(a.qty)
     if (!Number.isInteger(q) || q < 1) e[`${field}.${i}.qty`] = 'Enter 1 or more'
-    if (withPrice && !/^\d+(\.\d{1,2})?$/.test(a.unit_price ?? '')) e[`${field}.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
+    if (withPrice && !isOptionalMoney(a.unit_price)) e[`${field}.${i}.unit_price`] = OPTIONAL_PRICE_ERROR
   })
   return e
 }
 
 /** Stock accessories: API body */
 export const stockAccessoriesBody = (lines, withPrice = false) =>
-  lines.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), ...(withPrice ? { unit_price: a.unit_price } : {}) }))
+  lines.map((a) => ({ product_id: Number(a.product_id), qty: Number(a.qty), ...(withPrice ? { unit_price: priceOrNull(a.unit_price) } : {}) }))
 
 /** The list that came with the customer's machine: API body without empty names */
 export const accessoryListBody = (rows) =>

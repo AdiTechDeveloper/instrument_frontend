@@ -15,14 +15,15 @@ import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 import { formatDate, money } from '../lib/download'
 import { addDays } from '../lib/demos'
 import { numberRange } from '../lib/inputFilters'
+import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../lib/price'
 
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
-const isMoney = (v) => /^\d+(\.\d{1,2})?$/.test(v ?? '')
 const today = () => new Date().toISOString().slice(0, 10)
 const digits = (v, n) => v.replace(/\D/g, '').slice(0, n)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
 
 // The proforma has prices, so creating a demo needs prices.view (the backend returns 403 too).
+// A price may be left empty when it is not known yet: the proforma waits for "Add prices" on the demo.
 export default function DemoCreatePage() {
   const { can } = usePermission()
   const { data: defaults, isLoading } = useGetDemoDefaultsQuery()
@@ -95,6 +96,7 @@ function DemoForm({ defaults }) {
   const accValue = (a) => (Number(a.unit_price) || 0) * (Number(a.qty) || 0)
   const accGst = (a) => Number(products[String(a.product_id)]?.gst_rate ?? 0)
   const taxable = units.reduce((s, l) => s + (Number(l.unit_price) || 0), 0) + accessories.reduce((s, a) => s + accValue(a), 0)
+  const pricesPending = units.some((l) => !hasPrice(l.unit_price)) || accessories.some((a) => !hasPrice(a.unit_price))
   const tax =
     units.reduce((s, l) => s + Math.round((Number(l.unit_price) || 0) * gstOf(l.unit)) / 100, 0) +
     accessories.reduce((s, a) => s + Math.round(accValue(a) * accGst(a)) / 100, 0)
@@ -113,7 +115,7 @@ function DemoForm({ defaults }) {
     if (!Number.isInteger(repeat) || repeat < 1 || repeat > 30) e.overdue_repeat_days = '1 to 30 days'
     if (units.length === 0) e.units = 'Add at least one unit'
     units.forEach((l, i) => {
-      if (!isMoney(l.unit_price)) e[`units.${i}.unit_price`] = 'Enter the price (max 2 decimals)'
+      if (!isOptionalMoney(l.unit_price)) e[`units.${i}.unit_price`] = OPTIONAL_PRICE_ERROR
     })
     Object.assign(e, checkStockAccessories(accessories, 'accessories', true))
     return e
@@ -135,10 +137,15 @@ function DemoForm({ defaults }) {
         overdue_after_days: Number(remindAfter),
         overdue_repeat_days: Number(repeatDays),
         notes: notes.trim() || null,
-        units: units.map((l) => ({ unit_id: l.unit.id, unit_price: l.unit_price })),
+        units: units.map((l) => ({ unit_id: l.unit.id, unit_price: priceOrNull(l.unit_price) })),
         accessories: stockAccessoriesBody(accessories, true),
       }).unwrap()
-      toast.success(`Demo saved. Proforma ${res.data.proforma?.number ?? ''} created.`)
+      toast.success(
+        res.data.proforma
+          ? `Demo saved. Proforma ${res.data.proforma.number} created.`
+          : 'Demo saved. Add the prices on the demo to make the proforma.',
+        { duration: res.data.proforma ? 4000 : 6000 }
+      )
       navigate(`/demos/${res.data.id}`)
     } catch (err) {
       if (err?.status === 422 && err.data?.errors) {
@@ -245,7 +252,7 @@ function DemoForm({ defaults }) {
         <div className="card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
             <h2 className="font-semibold">Units ({units.length})</h2>
-            <span className="text-xs text-slate-500">The price is the proforma price, used if the hospital buys.</span>
+            <span className="text-xs text-slate-500">The price is the proforma price, used if the hospital buys. Leave it empty if not known yet.</span>
           </div>
           {units.length > 0 && (
             <div className="divide-y">
@@ -261,6 +268,7 @@ function DemoForm({ defaults }) {
                     <label className="label mb-1.5 block">Proforma price (₹, before GST)</label>
                     <input
                       inputMode="decimal"
+                      placeholder="Not known yet"
                       value={l.unit_price}
                       onChange={(e) => setUnits((list) => list.map((x, j) => (j === i ? { ...x, unit_price: PRICE_FILTER.fn(e.target.value) } : x)))}
                       className={`input ${errors[`units.${i}.unit_price`] ? 'input-error' : ''}`}
@@ -297,9 +305,15 @@ function DemoForm({ defaults }) {
             {errors.units && <p className="mb-1 text-red-600">{errors.units}</p>}
             <p>Proforma value: <span className="font-semibold">{money(taxable)}</span> + GST approx. {money(tax)}</p>
             <p className="text-base">Total: <span className="font-semibold">{money(taxable + tax)}</span></p>
+            {pricesPending && (
+              <p className="mt-2 max-w-md rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Some prices are empty. The demo is saved and can go out; the proforma is made when you add the prices on the
+                demo page.
+              </p>
+            )}
           </div>
           <button type="submit" disabled={isLoading} className="btn btn-primary">
-            {isLoading ? 'Saving...' : 'Save demo and create proforma'}
+            {isLoading ? 'Saving...' : pricesPending ? 'Save demo (prices later)' : 'Save demo and create proforma'}
           </button>
         </div>
       </form>

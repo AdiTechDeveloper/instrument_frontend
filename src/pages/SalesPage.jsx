@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileDown } from 'lucide-react'
+import { FileDown, Receipt } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
@@ -11,7 +11,25 @@ import Pagination from '../componenets/ui/Pagination'
 import { formatDate, money, openFile } from '../lib/download'
 import { DELIVERY_BADGE } from '../lib/sales'
 
-export default function SalesPage() {
+// One list, three menu entries: all sales, challans waiting for their bill, buyback sales
+const KINDS = {
+  sales: { title: 'Sales', empty: 'No sales yet.' },
+  challans: {
+    title: 'Challans (bill pending)',
+    hint: 'Sales saved with their delivery challan and no tax invoice yet. Make the bill when the customer needs it; a cash sale can stay here.',
+    fixed: { bill: 'pending' },
+    empty: 'Every sale has its bill.',
+  },
+  buybacks: {
+    title: 'Buybacks',
+    hint: 'A machine came for repair and the customer took a new one: the old machine became ours.',
+    fixed: { buyback: 1 },
+    empty: 'No buyback yet.',
+  },
+}
+
+export default function SalesPage({ kind = 'sales' }) {
+  const k = KINDS[kind]
   const { can } = usePermission()
   const showPrices = can('prices.view')
 
@@ -19,6 +37,7 @@ export default function SalesPage() {
   const [params] = useSearchParams()
   const [status, setStatus] = useState(() => params.get('status') ?? '')
   const [hospitalId, setHospitalId] = useState(() => params.get('hospital_id') ?? '')
+  const [bill, setBill] = useState(() => params.get('bill') ?? '')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
@@ -31,13 +50,15 @@ export default function SalesPage() {
     search: debouncedSearch || undefined,
     status: status || undefined,
     hospital_id: hospitalId || undefined,
+    bill: bill || undefined,
+    ...k.fixed,
     from: from || undefined,
     to: to || undefined,
   })
 
   const rows = data?.data ?? []
-  const colSpan = showPrices ? 7 : 6
-  const hasFilters = Boolean(search || status || hospitalId || from || to)
+  const colSpan = (showPrices ? 7 : 6) + (kind === 'buybacks' ? 1 : 0)
+  const hasFilters = Boolean(search || status || hospitalId || bill || from || to)
   const filter = (setter) => (e) => {
     setter(e.target.value)
     setPage(1)
@@ -54,9 +75,15 @@ export default function SalesPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title">Sales</h1>
-        {can('sales.create') && showPrices && (
+        <div>
+          <h1 className="page-title">{k.title}</h1>
+          {k.hint && <p className="mt-1 text-sm text-slate-500">{k.hint}</p>}
+        </div>
+        {kind === 'sales' && can('sales.create') && showPrices && (
           <Link to="/sales/new" className="btn btn-primary">New sale</Link>
+        )}
+        {kind === 'buybacks' && can('sales.create') && can('repairs.update') && showPrices && (
+          <Link to="/buybacks/new" className="btn btn-primary">New buyback</Link>
         )}
       </div>
 
@@ -69,6 +96,12 @@ export default function SalesPage() {
             <option value="closed">Delivered</option>
             <option value="cancelled">Cancelled</option>
           </select>
+          {!k.fixed?.bill && (
+            <select value={bill} onChange={filter(setBill)} className="input w-auto">
+              <option value="">Billed or not</option>
+              <option value="pending">Bill pending</option>
+            </select>
+          )}
           <select value={hospitalId} onChange={filter(setHospitalId)} className="input w-auto max-w-xs">
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
@@ -86,6 +119,7 @@ export default function SalesPage() {
                 setSearch('')
                 setStatus('')
                 setHospitalId('')
+                setBill('')
                 setFrom('')
                 setTo('')
                 setPage(1)
@@ -104,6 +138,7 @@ export default function SalesPage() {
                 <th className="px-4 py-3">Invoice</th>
                 <th className="px-4 py-3">Hospital</th>
                 <th className="px-4 py-3">Items</th>
+                {kind === 'buybacks' && <th className="px-4 py-3">Old machines (now ours)</th>}
                 <th className="px-4 py-3">Delivery</th>
                 {showPrices && <th className="px-4 py-3 text-right">Total</th>}
                 <th className="px-4 py-3" />
@@ -124,7 +159,7 @@ export default function SalesPage() {
               {!isLoading && !isError && rows.length === 0 && (
                 <tr>
                   <td colSpan={colSpan} className="px-4 py-8 text-center text-gray-500">
-                    {hasFilters ? 'No sales match your filters.' : 'No sales yet.'}
+                    {hasFilters ? 'No sales match your filters.' : k.empty}
                   </td>
                 </tr>
               )}
@@ -136,6 +171,7 @@ export default function SalesPage() {
                     <td className="whitespace-nowrap px-4 py-3">{formatDate(s.date)}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <Link to={`/sales/${s.id}`} className="link-action font-mono">{s.invoice?.number ?? `#${s.id}`}</Link>
+                      {!s.invoice && s.challan && <div className="text-xs text-slate-500">{s.challan.number}</div>}
                     </td>
                     <td className="px-4 py-3">
                       {s.hospital?.name}
@@ -145,9 +181,28 @@ export default function SalesPage() {
                       {s.units_count} unit{s.units_count === 1 ? '' : 's'}
                       {accessories > 0 && `, ${accessories} accessor${accessories === 1 ? 'y' : 'ies'}`}
                     </td>
+                    {kind === 'buybacks' && (
+                      <td className="px-4 py-3">
+                        {(s.buyback ?? []).map((m) => (
+                          <div key={m.unit_id} className="mb-1 last:mb-0">
+                            <Link to={`/units/${m.unit_id}`} className="link-action font-mono">{m.serial_no}</Link>
+                            <div className="text-xs text-slate-500">
+                              {m.product} · <Link to={`/repairs/${m.repair_id}`} className="link-action">repair #{m.repair_id}</Link>
+                            </div>
+                          </div>
+                        ))}
+                      </td>
+                    )}
                     <td className="px-4 py-3"><span className={`badge ${badge.className}`}>{badge.label}</span></td>
-                    {showPrices && <td className="whitespace-nowrap px-4 py-3 text-right">{money(s.invoice?.total)}</td>}
-                    <td className="px-4 py-3 text-right">
+                    {showPrices && (
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        {s.invoice && s.invoice.status !== 'cancelled' ? money(s.invoice.total) : s.bill_pending ? <span className="badge bg-amber-50 text-amber-700">Bill pending</span> : '-'}
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {s.can.make_bill && kind !== 'sales' && (
+                        <Link to={`/sales/${s.id}?bill=1`} className="btn btn-primary btn-sm mr-1"><Receipt size={14} /> Make bill</Link>
+                      )}
                       {s.can.invoice && s.invoice && (
                         <button onClick={() => download(s)} className="btn btn-secondary btn-sm" title="Open invoice PDF">
                           <FileDown size={14} />

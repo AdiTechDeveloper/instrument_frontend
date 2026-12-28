@@ -30,10 +30,12 @@ import RepairDetailPage from "../pages/RepairDetailPage";
 import DispatchesPage from "../pages/DispatchesPage";
 import MovementPage from "../pages/MovementPage";
 import MyJobsPage from "../pages/MyJobsPage";
+import MyJobPage from "../pages/MyJobPage";
 import ScanPage from "../pages/ScanPage";
 import SalesPage from "../pages/SalesPage";
 import AmcPage from "../pages/AmcPage";
 import SaleCreatePage from "../pages/SaleCreatePage";
+import BuybackNewPage from "../pages/BuybackNewPage";
 import SaleDetailPage from "../pages/SaleDetailPage";
 import DemosPage from "../pages/DemosPage";
 import DemoCreatePage from "../pages/DemoCreatePage";
@@ -154,14 +156,19 @@ export const router = createBrowserRouter([
 
           // Dispatch, OTP, scan (M5). My jobs: any signed-in user (who has work assigned)
           { path: "/my-jobs", element: <MyJobsPage /> },
+          { path: "/my-jobs/:id", element: <MyJobPage /> },
           guarded("/scan", "units.scan", <ScanPage />),
           guarded("/dispatches", "dispatches.view", <DispatchesPage />),
           guarded("/movements/:id", "dispatches.view", <MovementPage />),
 
           // Sales + invoices (M6). Creating a sale also needs prices.view (the page checks it)
-          guarded("/sales", "sales.view", <SalesPage />),
+          guarded("/sales", "sales.view", <SalesPage key="sales" />),
           guarded("/sales/new", "sales.create", <SaleCreatePage />),
           guarded("/sales/:id", "sales.view", <SaleDetailPage />),
+          // Same list, own menu entries: challans waiting for their bill, buyback sales
+          guarded("/challans", "sales.view", <SalesPage key="challans" kind="challans" />),
+          guarded("/buybacks", "sales.view", <SalesPage key="buybacks" kind="buybacks" />),
+          guarded("/buybacks/new", "sales.create", <BuybackNewPage />),
           guarded("/amc", "sales.view", <AmcPage />),
 
           // Demos (M7). The new demo / convert pages check prices.view themselves

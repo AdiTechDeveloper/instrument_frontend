@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Printer, RefreshCw, Undo, Undo2 } from 'lucide-react'
+import { PackageCheck, Printer, RefreshCw, Trash2, Undo, Undo2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
-import { useGetUnitQuery } from '../../features/inventory/inventoryApi'
+import { useGetUnitQuery, useScrapUnitMutation, useUnitToStockMutation } from '../../features/inventory/inventoryApi'
+import ReasonModal from '../componenets/ui/ReasonModal'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import { holderText } from '../lib/holder'
 import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
@@ -30,6 +31,10 @@ export default function UnitDetailPage() {
   const [pickupOpen, setPickupOpen] = useState(false)
   const [reverseOpen, setReverseOpen] = useState(false)
   const [renewing, setRenewing] = useState(false)
+  // Our machine under repair at the office: 'stock' (it works) or 'scrap' (written off)
+  const [disposing, setDisposing] = useState(null)
+  const [toStock] = useUnitToStockMutation()
+  const [scrapUnit] = useScrapUnitMutation()
   const [reason, setReason] = useState('')
   const [reverseUnit, reverseState] = useReverseUnitMutation()
   const { data, isLoading, isError, refetch } = useGetUnitQuery(id)
@@ -79,6 +84,33 @@ export default function UnitDetailPage() {
       {pickupOpen && (
         <DispatchFormModal unitId={u.id} direction="pickup" title={`Pickup ${u.serial_no} for repair`} onClose={() => setPickupOpen(false)} />
       )}
+      {disposing === 'stock' && (
+        <ReasonModal
+          title={`Move ${u.serial_no} to stock`}
+          intro="It works (checked or repaired at the office), so it goes to our stock and can be sold, lent on demo or used as standby. Its repair job at the office ends."
+          label="Note"
+          minLength={0}
+          confirmText="Move to stock"
+          onSubmit={async (note) => {
+            await toStock({ id: u.id, note: note || null }).unwrap()
+            toast.success(`${u.serial_no} is in stock.`)
+          }}
+          onClose={() => setDisposing(null)}
+        />
+      )}
+      {disposing === 'scrap' && (
+        <ReasonModal
+          title={`Scrap ${u.serial_no}`}
+          intro="Not worth repairing: it is written off for good and can no longer be sold or lent. This cannot be undone here."
+          confirmText="Scrap it"
+          danger
+          onSubmit={async (reason) => {
+            await scrapUnit({ id: u.id, reason }).unwrap()
+            toast.success(`${u.serial_no} is scrapped.`)
+          }}
+          onClose={() => setDisposing(null)}
+        />
+      )}
       {reverseOpen && (
         <Modal title="Undo last status change" onClose={() => setReverseOpen(false)} locked={reverseState.isLoading} size="sm">
           <form onSubmit={doReverse} className="space-y-4">
@@ -99,6 +131,7 @@ export default function UnitDetailPage() {
           <h1 className="page-title flex flex-wrap items-center gap-3">
             <span className="font-mono">{u.serial_no}</span>
             <UnitStatusBadge status={u.status} />
+            {u.used && <span className="badge bg-amber-50 text-amber-800">Used</span>}
           </h1>
           <p className="text-sm text-slate-500">
             {u.product.name} · {u.product.model_number} · {u.product.manufacturer?.name}
@@ -108,6 +141,16 @@ export default function UnitDetailPage() {
           {canPickup && (
             <button onClick={() => setPickupOpen(true)} className="btn btn-secondary">
               <Undo2 size={16} /> Schedule pickup
+            </button>
+          )}
+          {u.can?.to_stock && (
+            <button onClick={() => setDisposing('stock')} className="btn btn-secondary">
+              <PackageCheck size={16} /> Move to stock
+            </button>
+          )}
+          {u.can?.scrap && (
+            <button onClick={() => setDisposing('scrap')} className="btn btn-secondary text-red-600">
+              <Trash2 size={16} /> Scrap
             </button>
           )}
           {can('units.status_reverse') && lastIsReversible && (
@@ -133,6 +176,11 @@ export default function UnitDetailPage() {
             </Info>
             <Info label="Currently with">{holderText(u.holder)}</Info>
             {u.owner_hospital && <Info label="Owner">{u.owner_hospital.name}</Info>}
+            {u.used && (
+              <Info label="Used machine">
+                Ours since {formatDate(u.used.since)}{u.used.from ? `, from ${u.used.from.name}` : ''} (buyback / exchange)
+              </Info>
+            )}
             <Info label="Category">
               {u.product.category}
               {u.product.subcategory ? ` / ${u.product.subcategory}` : ''}

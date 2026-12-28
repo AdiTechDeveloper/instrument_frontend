@@ -8,6 +8,7 @@ import { useGetCategoryOptionsQuery } from '../../features/categories/categories
 import { useGetSubcategoryOptionsQuery } from '../../features/categories/subcategoriesApi'
 import {
   useGetBatchStocksQuery,
+  useGetLowStockQuery,
   useGetProductOptionsQuery,
   useGetUnitStatusesQuery,
   useGetUnitsQuery,
@@ -21,6 +22,7 @@ const TABS = [
   { key: 'own', label: 'Own stock' },
   { key: 'repair', label: 'Repair stock' },
   { key: 'accessories', label: 'Accessories' },
+  { key: 'low', label: 'Low stock' },
 ]
 
 const EMPTY = { search: '', manufacturer_id: '', category_id: '', subcategory_id: '', product_id: '', status: '', low_only: '' }
@@ -41,7 +43,8 @@ export default function StockPage() {
   const { can } = usePermission()
   const [params, setParams] = useSearchParams()
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'own'
-  const isUnits = tab !== 'accessories'
+  const isLow = tab === 'low'
+  const isUnits = !isLow && tab !== 'accessories'
 
   // Starting status filter from ?status=on_demo (dashboard links)
   const [filters, setFilters] = useState(() => ({ ...EMPTY, status: params.get('status') ?? '' }))
@@ -96,13 +99,13 @@ export default function StockPage() {
   )
   const batchQuery = useGetBatchStocksQuery(
     { ...common, low_only: filters.low_only || undefined },
-    { skip: isUnits || !can('stock.view') }
+    { skip: isUnits || isLow || !can('stock.view') }
   )
 
   const q = isUnits ? unitsQuery : batchQuery
   const rows = q.data?.data ?? []
   const hasFilters = Object.values(filters).some(Boolean)
-  const allowed = isUnits ? can('units.view') : can('stock.view')
+  const allowed = isLow ? can('units.view') || can('stock.view') : isUnits ? can('units.view') : can('stock.view')
 
   return (
     <div>
@@ -130,6 +133,8 @@ export default function StockPage() {
 
       {!allowed ? (
         <div className="card p-6 text-slate-600">You don't have permission to view this tab.</div>
+      ) : isLow ? (
+        <LowStockTable canBuy={can('purchases.create')} />
       ) : (
         <div className="card">
           <div className="flex flex-wrap gap-3 border-b p-4">
@@ -223,6 +228,7 @@ function UnitsTable({ tab, rows, q, hasFilters }) {
           <tr key={u.id} className="border-t">
             <td className="px-4 py-3">
               <Link to={`/units/${u.id}`} className="link-action font-mono">{u.serial_no}</Link>
+              {u.used && <span className="badge ml-2 bg-amber-50 text-amber-800" title={`Ours since ${u.used.since} (buyback / exchange)`}>Used</span>}
               <div className="font-mono text-xs text-slate-500">{u.mfr_serial_no}</div>
             </td>
             <td className="px-4 py-3">
@@ -277,5 +283,57 @@ function BatchTable({ rows, q, hasFilters }) {
         ))}
       </tbody>
     </table>
+  )
+}
+
+/** Machines and accessories at or below their low stock alert level (set in the product form): what to order again. */
+function LowStockTable({ canBuy }) {
+  const { data, isLoading, isError } = useGetLowStockQuery()
+  const rows = data?.data ?? []
+
+  return (
+    <div className="card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
+        <p className="text-sm text-slate-600">
+          Products whose stock is at or below their <span className="font-medium">Low stock alert</span> level (Products → edit). Machines count our own units in stock.
+        </p>
+        {canBuy && rows.length > 0 && <Link to="/purchases/new" className="btn btn-primary btn-sm">New purchase</Link>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Product</th>
+              <th className="px-4 py-3">Manufacturer</th>
+              <th className="px-4 py-3">Type</th>
+              <th className="px-4 py-3 text-right">In stock</th>
+              <th className="px-4 py-3 text-right">Alert at</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {isLoading && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">Loading...</td></tr>}
+            {isError && <tr><td colSpan={5} className="px-4 py-6 text-center text-red-600">Could not load the list.</td></tr>}
+            {!isLoading && !isError && rows.length === 0 && (
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">Nothing is low. Set a "Low stock alert at" level on a product to watch it.</td></tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.product_id}>
+                <td className="px-4 py-3">
+                  <span className="font-medium">{r.product}</span>
+                  {r.model_number && <span className="block text-xs text-slate-500">{r.model_number}</span>}
+                </td>
+                <td className="px-4 py-3 text-slate-600">{r.manufacturer ?? '-'}</td>
+                <td className="px-4 py-3 text-slate-600">{r.type === 'batch' ? 'Accessory' : 'Machine'}</td>
+                <td className="px-4 py-3 text-right">
+                  <span className="font-semibold text-red-600">{r.qty}</span>
+                  {r.qty === 0 && <span className="badge ml-2 bg-red-50 text-red-700">Out</span>}
+                </td>
+                <td className="px-4 py-3 text-right text-slate-600">{r.reorder_level}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   )
 }

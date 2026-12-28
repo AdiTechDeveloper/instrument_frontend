@@ -11,7 +11,7 @@ export default function QuickLinks({ groups }) {
             <h3 className="text-sm font-semibold text-slate-800">{g.title}</h3>
             <span className="text-xs text-slate-500">· {g.hint}</span>
           </div>
-          <div className={`grid gap-2 ${g.links.length > 2 ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2'}`}>
+          <div className={`grid gap-2 ${g.links.length > 5 ? 'grid-cols-3 sm:grid-cols-4 xl:grid-cols-7' : g.links.length > 2 ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2'}`}>
             {g.links.map((l) => (
               <div key={l.label} className="flex flex-col items-center">
                 <Link

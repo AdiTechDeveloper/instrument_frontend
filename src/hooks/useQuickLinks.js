@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Factory, PackagePlus, Presentation, Repeat, ShoppingCart, Siren, Wrench } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Factory, FileText, PackagePlus, Presentation, Repeat, Replace, ShoppingCart, Siren, Wrench } from 'lucide-react'
 
 import usePermission from './usePermission'
 
@@ -22,6 +22,10 @@ const GROUPS = [
     icon: ArrowUpFromLine,
     links: [
       { label: 'Sale', icon: ShoppingCart, list: '/sales', create: '/sales/new', view: 'sales.view', make: ['sales.create', 'prices.view'] },
+      // Buyback: a repair machine's customer takes a new machine (starts from the repair job)
+      { label: 'Buyback', icon: Replace, list: '/buybacks', create: '/buybacks/new', view: 'sales.view', make: ['sales.create', 'repairs.update', 'prices.view'] },
+      // Challans waiting for their tax invoice: "Make bill" on each
+      { label: 'Challan', icon: FileText, list: '/challans', create: '/challans', view: 'sales.view', make: ['sales.update', 'prices.view'], action: 'Make a bill from a challan', noList: true },
       { label: 'Demo', icon: Presentation, list: '/demos', create: '/demos/new', view: 'demos.view', make: ['demos.create', 'prices.view'] },
       { label: 'Emergency', icon: Siren, list: '/emergencies', create: '/emergencies/new', view: 'emergencies.view', make: ['emergencies.create'] },
       { label: 'Standby', icon: Repeat, list: '/standby', create: '/standby/new', view: 'standby.view', make: ['standby.create'] },
@@ -40,7 +44,8 @@ export default function useQuickLinks() {
         const canMake = l.make.every((perm) => can(perm))
         const canView = can(l.view)
         if (!canMake && !canView) return null
-        return { ...l, to: canMake ? l.create : l.list, action: canMake ? `New ${l.label.toLowerCase()}` : `Open ${l.label.toLowerCase()} list`, showList: canMake && canView }
+        const action = canMake ? (l.action ?? `New ${l.label.toLowerCase()}`) : `Open ${l.label.toLowerCase()} list`
+        return { ...l, to: canMake ? l.create : l.list, action, showList: canMake && canView && !l.noList }
       })
       .filter(Boolean),
   })).filter((g) => g.links.length)

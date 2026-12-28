@@ -67,8 +67,8 @@ export const dispatchApi = baseApi.injectEndpoints({
       invalidatesTags: AFTER_ACTION,
     }),
     generateOtp: build.mutation({
-      // phone: to send the OTP to another number (empty = the dispatch numbers)
-      query: ({ id, phone }) => ({ url: `/dispatches/${id}/otp`, method: 'post', data: phone ? { phone } : {} }),
+      // phone (+ name, whose number it is): to send the OTP to another number (empty = the dispatch numbers)
+      query: ({ id, phone, name }) => ({ url: `/dispatches/${id}/otp`, method: 'post', data: phone ? { phone, ...(name ? { name } : {}) } : {} }),
       invalidatesTags: AFTER_ACTION,
     }),
     verifyOtp: build.mutation({
@@ -81,6 +81,17 @@ export const dispatchApi = baseApi.injectEndpoints({
     }),
     collectDispatch: build.mutation({
       query: (id) => ({ url: `/dispatches/${id}/collect`, method: 'post' }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    // Office: another machine came than the one ticked at the hospital (swap them before receiving)
+    swapPickupUnit: build.mutation({
+      query: ({ id, unit_id, came_unit_id }) => ({ url: `/dispatches/${id}/swap`, method: 'post', data: { unit_id, came_unit_id } }),
+      invalidatesTags: AFTER_ACTION,
+    }),
+    // What a pending pickup takes, chosen at the hospital; only the scanned ones = the pickup is done.
+    // collect: true = the chosen machines are ticked as in hand: collected now and the pickup is done.
+    changePickupUnits: build.mutation({
+      query: ({ id, unit_ids, collect }) => ({ url: `/dispatches/${id}/units`, method: 'post', data: { unit_ids, ...(collect ? { collect: true } : {}) } }),
       invalidatesTags: AFTER_ACTION,
     }),
     // Delivery to a vendor: no OTP, tick after handing over / confirming by phone
@@ -133,6 +144,8 @@ export const {
   useVerifyOtpMutation,
   useOverrideDispatchMutation,
   useCollectDispatchMutation,
+  useChangePickupUnitsMutation,
+  useSwapPickupUnitMutation,
   useReceivedDispatchMutation,
   useMarkDeliveredDispatchMutation,
   useTransferMovementMutation,

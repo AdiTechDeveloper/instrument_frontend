@@ -58,7 +58,7 @@ function EditModal({ template, onClose }) {
           </div>
         </div>
         <p className="text-xs text-slate-500">
-          With mart2meta, only the customer messages go on WhatsApp (OTP, sale / demo delivery, sale confirmed, bill), using the
+          With mart2meta, only the customer messages go on WhatsApp (OTP, sale / demo delivery, pickup done, sale confirmed, bill), using the
           template names set on the server (wp.md). Leave this empty unless you named a template differently in mart2meta.
           The text above is what is saved in the Message log.
         </p>

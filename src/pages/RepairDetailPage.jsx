@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { FileDown, HelpCircle, LifeBuoy, Printer, Receipt, Truck, Wrench, X } from 'lucide-react'
+import { FileDown, HelpCircle, LifeBuoy, Printer, Receipt, Repeat, Truck, Wrench, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { useCancelRepairMutation, useGetRepairQuery } from '../../features/inventory/inventoryApi'
@@ -72,6 +72,16 @@ export default function RepairDetailPage() {
           )}
           {r.can?.invoice && (
             <button onClick={() => setInvoicing(true)} className="btn btn-secondary"><Receipt size={16} /> Repair invoice</button>
+          )}
+          {/* The customer wants a new machine instead (repaired or not): their machine becomes ours */}
+          {r.can?.buyback && (
+            <Link
+              to={`/buybacks/new?hospital=${r.hospital?.id}&items=${machines.filter((m) => m.can_buyback).map((m) => m.item_id).join(',')}`}
+              className="btn btn-secondary"
+              title="The customer takes new machine(s) from our stock and gives their machine(s) to us"
+            >
+              <Repeat size={16} /> Buyback (new machine)
+            </Link>
           )}
           {r.can?.cancel && (
             <button onClick={() => setCancelling(true)} className="btn btn-secondary"><X size={16} /> Cancel repair</button>
@@ -159,7 +169,14 @@ export default function RepairDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Link to={`/units/${mc.id}`} className="link-action font-mono">{mc.serial_no}</Link>
                 <UnitStatusBadge status={mc.status} />
-                {mc.done && <span className="badge badge-gray">{mc.outcome === 'delivered' ? 'Back with the customer' : mc.outcome === 'taken_over' ? 'Taken over (standby kept)' : mc.outcome ?? 'Done'}</span>}
+                {mc.done && (
+                  <span className="badge badge-gray">
+                    {{ delivered: 'Back with the customer', taken_over: 'Taken over (standby kept)', bought_back: 'Bought back (new machine given)' }[mc.outcome] ?? mc.outcome ?? 'Done'}
+                  </span>
+                )}
+                {mc.buyback_sale_id && can('sales.view') && (
+                  <Link to={`/sales/${mc.buyback_sale_id}`} className="link-action text-xs">Sale #{mc.buyback_sale_id}</Link>
+                )}
               </div>
               <div>{mc.product} · {mc.model_number} · {mc.manufacturer}</div>
               <div className="text-slate-600">
@@ -169,6 +186,9 @@ export default function RepairDetailPage() {
             <div className="flex flex-wrap gap-2">
               {!mc.done && mc.status.value === 'under_repair' && can('repairs.create') && (
                 <Link to={`/vendor-repairs/new?unit=${mc.id}`} className="btn btn-secondary btn-sm"><Wrench size={14} /> Send to vendor</Link>
+              )}
+              {mc.can_buyback && machines.filter((m) => m.can_buyback).length > 1 && (
+                <Link to={`/buybacks/new?hospital=${r.hospital?.id}&items=${mc.item_id}`} className="btn btn-secondary btn-sm"><Repeat size={14} /> Buyback</Link>
               )}
               <button onClick={() => printLabel(mc.id)} disabled={printing} className="btn btn-secondary btn-sm">
                 <Printer size={14} /> {printing ? 'Preparing...' : 'Print label'}

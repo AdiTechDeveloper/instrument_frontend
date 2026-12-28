@@ -11,6 +11,7 @@ const COLORS = {
   under_repair: 'bg-orange-50 text-orange-700',
   repaired_delivered: 'bg-slate-100 text-slate-700',
   at_customer: 'bg-sky-50 text-sky-700',
+  scrapped: 'bg-slate-200 text-slate-600',
   pickup_in_transit: 'bg-indigo-50 text-indigo-700',
   returned: 'bg-teal-50 text-teal-700',
 }

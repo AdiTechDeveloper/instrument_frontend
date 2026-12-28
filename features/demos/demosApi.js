@@ -37,6 +37,21 @@ export const demosApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/demos/${id}/convert`, method: 'post', data: body }),
       invalidatesTags: AFTER_CHANGE,
     }),
+    // New end date: more days, or for the units that stay after a partial pickup
+    extendDemo: build.mutation({
+      query: ({ id, expected_return_date, reason }) => ({ url: `/demos/${id}/extend`, method: 'post', data: { expected_return_date, reason } }),
+      invalidatesTags: AFTER_CHANGE,
+    }),
+    // Prices added later: once every line has one the proforma is made from them
+    addDemoPrices: build.mutation({
+      query: ({ id, items }) => ({ url: `/demos/${id}/prices`, method: 'post', data: { items } }),
+      invalidatesTags: AFTER_CHANGE,
+    }),
+    // More machines for the same hospital on this open demo (same dates): they get their own delivery
+    addDemoUnits: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/demos/${id}/units`, method: 'post', data: body }),
+      invalidatesTags: AFTER_CHANGE,
+    }),
     cancelDemo: build.mutation({
       query: ({ id, reason }) => ({ url: `/demos/${id}/cancel`, method: 'post', data: { reason } }),
       invalidatesTags: AFTER_CHANGE,
@@ -51,4 +66,7 @@ export const {
   useCreateDemoMutation,
   useConvertDemoMutation,
   useCancelDemoMutation,
+  useExtendDemoMutation,
+  useAddDemoPricesMutation,
+  useAddDemoUnitsMutation,
 } = demosApi

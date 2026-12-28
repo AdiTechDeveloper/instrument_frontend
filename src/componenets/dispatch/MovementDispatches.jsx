@@ -85,6 +85,9 @@ function TransferModal({ movement, onClose }) {
  * The dispatch part of any movement: Deliver / Schedule pickup / Transfer buttons and all its dispatches.
  * Used by the Movement page and the Repair detail page.
  */
+// Movements whose end date can be moved, and the permission for it
+const EXTENDABLE = { demo: 'demos.update', emergency: 'emergencies.update' }
+
 export default function MovementDispatches({ movementId, autoDeliver = false, autoPickup = false }) {
   const { data, isLoading } = useGetMovementQuery(movementId)
   const [form, setForm] = useState(autoDeliver ? 'deliver' : autoPickup ? 'pickup' : null)
@@ -100,7 +103,7 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
 
   const pickupUnits = m.items
     .filter((i) => i.unit && !i.returned_at && (COLLECTABLE_FROM[m.type.value] ?? []).includes(i.unit.status.value))
-    .map((i) => ({ id: i.unit.id, serial_no: i.unit.serial_no, product: i.product }))
+    .map((i) => ({ id: i.unit.id, serial_no: i.unit.serial_no, mfr_serial_no: i.unit.mfr_serial_no, product: i.product }))
   // Repair job: send back only the machines ready at the office (the rest are at a vendor / still with the customer)
   const deliverUnits = m.type.value === 'repair_in'
     ? m.items
@@ -159,6 +162,11 @@ export default function MovementDispatches({ movementId, autoDeliver = false, au
           toIdentify={form === 'pickup' ? toIdentify : []}
           standbyToDeliver={form === 'pickup' ? (m.standby_to_deliver ?? []) : []}
           failedToPickup={form === 'deliver' ? (m.failed_to_pickup ?? []) : []}
+          // Machines added to a demo / standby / emergency go out, and what is at the hospital can come back in the same trip
+          pickupThere={form === 'deliver' && m.can.pickup && ['demo', 'standby', 'emergency'].includes(m.type.value) ? pickupUnits : []}
+          // Partial pickup of a demo / emergency: the units that stay can get a new end date in the same form
+          extendKind={EXTENDABLE[m.type.value] && can(EXTENDABLE[m.type.value]) ? m.type.value : null}
+          currentEnd={m.expected_return_date}
           onClose={() => setForm(null)}
         />
       )}

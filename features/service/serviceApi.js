@@ -86,6 +86,10 @@ export const serviceApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/emergencies/${id}/convert`, method: 'post', data: body }),
       invalidatesTags: EM,
     }),
+    extendEmergency: build.mutation({
+      query: ({ id, expected_return_date, reason }) => ({ url: `/emergencies/${id}/extend`, method: 'post', data: { expected_return_date, reason } }),
+      invalidatesTags: EM,
+    }),
     cancelEmergency: build.mutation({
       query: ({ id, reason }) => ({ url: `/emergencies/${id}/cancel`, method: 'post', data: { reason } }),
       invalidatesTags: EM,
@@ -117,5 +121,6 @@ export const {
   useCreateEmergencyMutation,
   useConvertEmergencyMutation,
   useCancelEmergencyMutation,
+  useExtendEmergencyMutation,
   useCreateRepairInvoiceMutation,
 } = serviceApi

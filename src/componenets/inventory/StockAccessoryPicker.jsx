@@ -78,7 +78,7 @@ export default function StockAccessoryPicker({
                   onChange={(e) => patch(i, { unit_price: priceInput(e.target.value) })}
                   className={`input ${errors[`${field}.${i}.unit_price`] ? 'input-error' : ''}`}
                 />
-                <p className="mt-1 text-xs text-slate-500">Price / piece, before GST</p>
+                <p className="mt-1 text-xs text-slate-500">Price / piece, before GST (empty = later)</p>
                 <Err msg={errors[`${field}.${i}.unit_price`]} />
               </div>
             )}

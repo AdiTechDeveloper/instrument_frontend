@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { BadgeIndianRupee, FileText, XCircle } from 'lucide-react'
+import { BadgeIndianRupee, CalendarClock, FileText, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
 import { useCancelEmergencyMutation, useGetEmergencyQuery } from '../../features/service/serviceApi'
 import MovementDispatches from '../componenets/dispatch/MovementDispatches'
+import ExtendEndDateModal from '../componenets/dispatch/ExtendEndDateModal'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import ReasonModal from '../componenets/ui/ReasonModal'
 import { formatDate, openFile } from '../lib/download'
@@ -25,6 +26,7 @@ export default function EmergencyDetailPage() {
   const { id } = useParams()
   const { can } = usePermission()
   const [cancelling, setCancelling] = useState(false)
+  const [extending, setExtending] = useState(false)
   const { data, isLoading, isError, refetch } = useGetEmergencyQuery(id)
   const [cancelEmergency] = useCancelEmergencyMutation()
   const e = data?.data
@@ -64,6 +66,7 @@ export default function EmergencyDetailPage() {
           {e.status !== 'cancelled' && (can('invoices.view') || can('dispatches.view')) && (
             <button onClick={challan} className="btn btn-secondary"><FileText size={16} /> Delivery challan</button>
           )}
+          {e.can.extend && <button onClick={() => setExtending(true)} className="btn btn-secondary"><CalendarClock size={16} /> Change end date</button>}
           {e.can.cancel && <button onClick={() => setCancelling(true)} className="btn btn-secondary text-red-600"><XCircle size={16} /> Cancel</button>}
         </div>
       </div>
@@ -121,6 +124,7 @@ export default function EmergencyDetailPage() {
 
       {e.status !== 'cancelled' && can('dispatches.view') && <MovementDispatches key={e.id} movementId={e.id} />}
 
+      {extending && <ExtendEndDateModal kind="emergency" id={e.id} currentEnd={e.end_date} onClose={() => setExtending(false)} />}
       {cancelling && (
         <ReasonModal
           title="Cancel emergency"

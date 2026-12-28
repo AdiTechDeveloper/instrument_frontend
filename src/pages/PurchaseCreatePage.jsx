@@ -10,6 +10,7 @@ import { useCreatePurchaseMutation, useGetProductOptionsQuery } from '../../feat
 import { useGetManufacturerOptionsQuery } from '../../features/manufacturers/manufacturersApi'
 import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
+import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../lib/price'
 
 const MAX_SERIALS = 200
 const COST_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -107,7 +108,8 @@ export default function PurchaseCreatePage() {
       const type = productType(l.product_id)
       if (!l.product_id) e[`items.${i}.product_id`] = 'Select a product'
       if (showCost) {
-        if (!/^\d+(\.\d{1,2})?$/.test(l.unit_cost)) e[`items.${i}.unit_cost`] = 'Enter the cost (max 2 decimals)'
+        // May be left empty when not known yet: added later on the purchase page
+        if (!isOptionalMoney(l.unit_cost)) e[`items.${i}.unit_cost`] = OPTIONAL_PRICE_ERROR
       }
       if (type === 'serialized') {
         const filled = l.serials.filter((s) => s.value.trim())
@@ -151,7 +153,7 @@ export default function PurchaseCreatePage() {
         return {
           product_id: Number(l.product_id),
           qty: serialized ? serials.length : Number(l.qty),
-          ...(showCost ? { unit_cost: l.unit_cost } : {}),
+          ...(showCost ? { unit_cost: priceOrNull(l.unit_cost) } : {}),
           ...(serialized ? { mfr_serials: serials } : {}),
         }
       }),
@@ -281,6 +283,7 @@ export default function PurchaseCreatePage() {
                       <label className="label mb-1.5 block">Unit cost (₹)</label>
                       <input
                         inputMode="decimal"
+                        placeholder="Not known yet"
                         value={l.unit_cost}
                         onChange={(e) => patchLine(i, { unit_cost: COST_FILTER.fn(e.target.value) })}
                         className={`input ${errors[`items.${i}.unit_cost`] ? 'input-error' : ''}`}
@@ -360,6 +363,9 @@ export default function PurchaseCreatePage() {
             {showCost && (
               <p className="text-sm">
                 Total: <span className="font-semibold">{money(total)}</span>
+                {lines.some((l) => !hasPrice(l.unit_cost)) && (
+                  <span className="ml-2 text-xs text-amber-700">Some costs are empty: add them later on the purchase page.</span>
+                )}
               </p>
             )}
           </div>

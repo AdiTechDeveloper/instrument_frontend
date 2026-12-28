@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import useFocusFirstError from '../../hooks/useFocusFirstError'
 import { Link } from 'react-router-dom'
-import { Camera, CheckCircle2, KeyRound, MapPin, Phone, ScanLine, Send } from 'lucide-react'
+import { Camera, CheckCircle2, KeyRound, ListChecks, MapPin, Phone, ScanLine, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import Modal from '../ui/Modal'
 import SendProofModal from './SendProofModal'
+import PickupUnitsModal from './PickupUnitsModal'
+import SwapUnitModal from './SwapUnitModal'
 import { phoneDigits } from '../../lib/inputFilters'
 import UnitStatusBadge from '../inventory/UnitStatusBadge'
 import { formatDateTime } from '../../lib/download'
-import { DISPATCH_STATUS_CLASS as STATUS_CLASS, dispatchStatusLabel } from '../../lib/dispatch'
+import { DISPATCH_STATUS_CLASS as STATUS_CLASS, dispatchStatusLabel, pickupChoices } from '../../lib/dispatch'
 import {
   useCancelDispatchMutation,
+  useChangePickupUnitsMutation,
   useCollectDispatchMutation,
   useGenerateOtpMutation,
   useMarkDeliveredDispatchMutation,
@@ -80,10 +83,11 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
  */
 export default function DispatchCard({ dispatch: d, mobile = false, showMovementLink = false }) {
   const [code, setCode] = useState('')
-  const [modal, setModal] = useState(null) // 'override' | 'cancel' | 'delivered' | 'send_proof'
+  const [modal, setModal] = useState(null) // 'override' | 'cancel' | 'delivered' | 'send_proof' | 'units' | 'swap'
   const hasNumbers = Boolean(d.otp_phone_1 || d.otp_phone_2)
   const [otherOn, setOtherOn] = useState(false)
   const [otherPhone, setOtherPhone] = useState('')
+  const [otherName, setOtherName] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const useOther = otherOn || !hasNumbers
 
@@ -92,6 +96,7 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
   const [overrideDispatch, overrideState] = useOverrideDispatchMutation()
   const [cancelDispatch, cancelState] = useCancelDispatchMutation()
   const [collectDispatch, collectState] = useCollectDispatchMutation()
+  const [changeUnits, changeState] = useChangePickupUnitsMutation()
   const [markDelivered, markDeliveredState] = useMarkDeliveredDispatchMutation()
   const [receivedDispatch, receivedState] = useReceivedDispatchMutation()
   const [uploadProofs, uploadState] = useUploadProofsMutation()
@@ -125,10 +130,13 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       }
     }
     setPhoneError('')
-    const err = await run(() => generateOtp({ id: d.id, phone }).unwrap(), 'OTP sent.')
+    const err = await run(() => generateOtp({ id: d.id, phone, name: useOther ? otherName.trim() : undefined }).unwrap(), 'OTP sent.')
     if (err && useOther) setPhoneError(err)
   }
   const isPickup = d.direction === 'pickup'
+  // Pickup: the machines on its list that are already scanned (in hand).
+  const listed = d.unit_ids ? (m?.units ?? []).filter((u) => d.unit_ids.includes(u.id)) : []
+  const scanned = listed.filter((u) => u.status.value === 'pickup_in_transit')
   const onVerify = async (e) => {
     e.preventDefault()
     if (!/^\d{6}$/.test(code)) return toast.error('Enter the 6-digit OTP.')
@@ -192,6 +200,7 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
             <li key={u.id} className="flex flex-wrap items-center gap-2">
               <span className="font-mono">{u.serial_no}</span>
               <span className="text-slate-600">{u.product}</span>
+              {u.mfr_serial_no && <span className="text-xs text-slate-500">Mfr {u.mfr_serial_no}</span>}
               <UnitStatusBadge status={u.status} />
             </li>
           ))}
@@ -218,7 +227,13 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       )}
 
       {(d.otp_phone_1 || d.otp_phone_2) && !d.repair_pickup && (
-        <div className="text-xs text-slate-500">OTP to: {[d.otp_phone_1, d.otp_phone_2].filter(Boolean).join(', ')}</div>
+        <div className="text-xs text-slate-500">
+          OTP to:{' '}
+          {[[d.otp_phone_1, d.otp_name_1], [d.otp_phone_2, d.otp_name_2]]
+            .filter(([p]) => p)
+            .map(([p, n]) => (n ? `${n} (${p})` : p))
+            .join(', ')}
+        </div>
       )}
 
       {d.otp && active && (
@@ -258,6 +273,31 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         </div>
       )}
 
+      {/* Pickup: the person at the hospital decides what is taken (scan adds a machine; untick what stays) */}
+      {d.can.change_units && (pickupChoices(d).length > 1 || scanned.length > 0) && (
+        <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-sm">
+          <p className="text-amber-900">
+            {scanned.length > 0
+              ? `${scanned.length} of ${listed.length} scanned. If the rest stays at the hospital, finish the pickup with the scanned ones.`
+              : 'Not sure what to bring back? At the hospital scan what you take (a machine of this job joins the pickup), or change the list here.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {scanned.length > 0 && scanned.length < listed.length && (
+              <button
+                onClick={() => run(() => changeUnits({ id: d.id, unit_ids: scanned.map((u) => u.id) }).unwrap(), 'Pickup done with the scanned machines.')}
+                disabled={changeState.isLoading}
+                className={`${btn} btn-primary`}
+              >
+                <CheckCircle2 size={14} /> {changeState.isLoading ? 'Saving...' : `Finish pickup (${scanned.length} scanned)`}
+              </button>
+            )}
+            <button onClick={() => setModal('units')} className={`${btn} btn-secondary`}>
+              <ListChecks size={14} /> Change machines
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* OTP: assigned staff (in-house) or the office. Optional on a pickup. */}
       {d.can.act && (
         <div className="space-y-2">
@@ -294,6 +334,14 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
                     inputMode="numeric"
                     placeholder="10-digit mobile for the OTP"
                     className={`input max-w-xs ${phoneError ? 'input-error' : ''}`}
+                  />
+                  <input
+                    value={otherName}
+                    onChange={(e) => setOtherName(e.target.value)}
+                    maxLength={60}
+                    aria-label="Name of the person"
+                    placeholder="Name of the person (optional)"
+                    className="input mt-2 max-w-xs"
                   />
                   {phoneError && <p className="mt-1 text-xs text-red-600">{phoneError}</p>}
                 </div>
@@ -342,12 +390,15 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         </div>
       )}
 
-      {(d.can.override || d.can.cancel || d.can.received) && (
+      {(d.can.override || d.can.cancel || d.can.received || d.can.swap) && (
         <div className="flex flex-wrap gap-2 border-t pt-3">
           {d.can.received && (
             <button onClick={() => run(() => receivedDispatch(d.id).unwrap(), 'Received at office.')} disabled={receivedState.isLoading} className="btn btn-primary btn-sm">
               {receivedState.isLoading ? 'Saving...' : 'Received at office'}
             </button>
+          )}
+          {d.can.swap && (
+            <button onClick={() => setModal('swap')} className="btn btn-secondary btn-sm">Another machine came?</button>
           )}
           {d.can.override && (
             <button onClick={() => setModal('override')} className="btn btn-secondary btn-sm">Complete without OTP</button>
@@ -401,6 +452,8 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       )}
 
       {modal === 'send_proof' && <SendProofModal dispatch={d} onClose={() => setModal(null)} />}
+      {modal === 'units' && <PickupUnitsModal dispatch={d} onClose={() => setModal(null)} />}
+      {modal === 'swap' && <SwapUnitModal dispatch={d} onClose={() => setModal(null)} />}
 
       {modal === 'override' && (
         <ReasonModal

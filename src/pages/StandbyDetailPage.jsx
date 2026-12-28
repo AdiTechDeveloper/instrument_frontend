@@ -172,7 +172,7 @@ export default function StandbyDetailPage() {
       </div>
       {c.status === 'open' && c.close_blocker && <p className="text-sm text-slate-500">To close: {c.close_blocker}</p>}
       {c.status === 'open' && c.give_blocker && can('standby.update') && <p className="text-sm text-slate-500">To give more: {c.give_blocker}</p>}
-      {c.status === 'open' && c.outcome !== 'kept' && !c.can.replace && c.out_units.some((u) => u.status?.value !== 'on_standby') && (
+      {c.status === 'open' && !c.outcome && !c.can.replace && c.out_units.some((u) => u.status?.value !== 'on_standby') && (
         <p className="text-sm text-slate-500">Replace (unit failed) is possible once every standby unit has reached the hospital.</p>
       )}
 
@@ -191,8 +191,24 @@ export default function StandbyDetailPage() {
         </div>
       )}
 
+      {c.outcome === 'bought_back' && (
+        <div className="card border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+          Buyback: the customer took a new machine from our stock
+          {c.sale && (
+            <>
+              {' '}(sale{' '}
+              {can('sales.view') ? <Link to={`/sales/${c.sale.id}`} className="link-action">#{c.sale.id}</Link> : `#${c.sale.id}`}
+              {c.sale.invoice_no ? `, invoice ${c.sale.invoice_no}` : ''})
+            </>
+          )}
+          ; their machine is ours now and no more standby is needed.
+          {c.status === 'open' && c.out_units.length > 0 &&
+            ' Pick up the standby units still out (it can be done in the same trip as the new machine’s delivery), then close the case.'}
+        </div>
+      )}
+
       {/* Machine A cannot be repaired: 2 ways */}
-      {c.status === 'open' && c.outcome !== 'kept' && can('standby.update') && c.out_units.length > 0 && (
+      {c.status === 'open' && !c.outcome && can('standby.update') && c.out_units.length > 0 && (
         <div className="card space-y-2 p-4 text-sm">
           <h2 className="font-semibold">Machine cannot be repaired?</h2>
           <ol className="list-decimal space-y-2 pl-5 text-slate-700">

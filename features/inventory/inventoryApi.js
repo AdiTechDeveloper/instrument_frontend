@@ -19,6 +19,11 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/purchases/${id}` }),
       providesTags: (r, e, id) => [{ type: 'Purchase', id }],
     }),
+    // Costs added later (or corrected); line totals and the purchase total are worked out again
+    updatePurchaseCosts: build.mutation({
+      query: ({ id, items }) => ({ url: `/purchases/${id}/costs`, method: 'put', data: { items } }),
+      invalidatesTags: (r, e, { id }) => [PURCHASES, { type: 'Purchase', id }, UNITS, 'Unit'],
+    }),
     createPurchase: build.mutation({
       query: (body) => ({ url: '/purchases', method: 'post', data: body }),
       invalidatesTags: [PURCHASES, UNITS, BATCH],
@@ -40,12 +45,28 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (q) => ({ url: '/units/lookup', params: { q } }),
       keepUnusedDataFor: 0,
     }),
+    // Our machine under repair at the office works: back to stock ({ note? })
+    unitToStock: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/units/${id}/to-stock`, method: 'post', data: body }),
+      invalidatesTags: (r, e, { id }) => [UNITS, { type: 'Unit', id }, REPAIRS, 'Repair', { type: 'Movement', id: 'ANY' }],
+    }),
+    // Our machine is not worth repairing: written off for good ({ reason })
+    scrapUnit: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/units/${id}/scrap`, method: 'post', data: body }),
+      invalidatesTags: (r, e, { id }) => [UNITS, { type: 'Unit', id }, REPAIRS, 'Repair', { type: 'Movement', id: 'ANY' }],
+    }),
     getUnitStatuses: build.query({
       query: () => ({ url: '/unit-statuses' }),
       keepUnusedDataFor: 3600,
     }),
 
     // ---- Accessories (batch products) stock
+    // Machines and accessories at or below their low stock alert level
+    getLowStock: build.query({
+      query: () => ({ url: '/stock/low' }),
+      providesTags: [UNITS, BATCH, { type: 'Product', id: 'LIST' }],
+    }),
+
     getBatchStocks: build.query({
       // params: { page, per_page, search, manufacturer_id, category_id, subcategory_id, low_only }
       query: (params) => ({ url: '/batch-stocks', params }),
@@ -74,6 +95,15 @@ export const inventoryApi = baseApi.injectEndpoints({
       invalidatesTags: (r, e, { id }) => [REPAIRS, UNITS, { type: 'Repair', id }, { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' }, 'Standby', 'BatchStock'],
     }),
 
+    // Buyback: the customer takes new machine(s) from our stock and gives their machine to us. Makes a sale (challan).
+    // body: { repair_item_id?, invoice_date, reminder_lead_days, notes?, old_machine: 'repair' | 'stock', units, accessories }
+    // Buyback: { hospital_id, machines: [{ repair_item_id, old_machine }], ...sale body } (old machines of one or more repair jobs)
+    createBuyback: build.mutation({
+      query: (body) => ({ url: '/buybacks', method: 'post', data: body }),
+      invalidatesTags: [REPAIRS, UNITS, 'Unit', 'Repair', { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' },
+        'Standby', 'BatchStock', { type: 'Sale', id: 'LIST' }, 'Sale'],
+    }),
+
     // A machine booked "to identify" reached the office: { unit_id } (found by serial) or { product_id, mfr_serial_no } (new)
     identifyRepairMachine: build.mutation({
       query: ({ id, itemId, ...body }) => ({ url: `/repairs/${id}/items/${itemId}/identify`, method: 'post', data: body }),
@@ -97,16 +127,21 @@ export const {
   useGetPurchasesQuery,
   useGetPurchaseQuery,
   useCreatePurchaseMutation,
+  useUpdatePurchaseCostsMutation,
   useGetUnitsQuery,
   useLazyGetUnitsQuery,
   useGetUnitQuery,
+  useUnitToStockMutation,
+  useScrapUnitMutation,
   useLazyLookupUnitQuery,
   useGetUnitStatusesQuery,
   useGetBatchStocksQuery,
+  useGetLowStockQuery,
   useGetRepairsQuery,
   useGetRepairQuery,
   useCreateRepairMutation,
   useCancelRepairMutation,
+  useCreateBuybackMutation,
   useIdentifyRepairMachineMutation,
   useGetProductOptionsQuery,
   useGetDoctorOptionsQuery,

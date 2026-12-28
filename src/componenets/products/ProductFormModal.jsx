@@ -25,6 +25,7 @@ const TYPES = [
 const gstFilter = numberRange({ max: 100, decimals: 2 })
 const warrantyFilter = numberRange({ max: 120 })
 const packSizeFilter = numberRange({ max: 100000 })
+const reorderFilter = numberRange({ max: 100000 })
 
 // Inputs give strings. The backend needs numbers, hence the transform.
 const schema = z
@@ -60,6 +61,12 @@ const schema = z
                 'Warranty must be a whole number from 0 to 120'
             )
             .transform(Number),
+        // Low stock alert level; empty = no alert
+        reorder_level: z
+            .string()
+            .trim()
+            .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) <= 100000), 'Enter a whole number from 0 to 100000, or leave it empty')
+            .transform((v) => (v === '' ? null : Number(v))),
         description: optionalString('Description', 1000),
         is_active: z.boolean(),
     })
@@ -148,6 +155,7 @@ function ProductForm({ product, initial, manufacturerOptions, categoryOptions, o
             hsn_code: product?.hsn_code ?? '',
             gst_rate: product ? String(Number(product.gst_rate)) : '',
             default_warranty_months: product ? String(product.default_warranty_months) : '',
+            reorder_level: product?.reorder_level != null ? String(product.reorder_level) : '',
             description: product?.description ?? '',
             is_active: product?.is_active ?? true,
             ...initial,
@@ -290,6 +298,23 @@ function ProductForm({ product, initial, manufacturerOptions, categoryOptions, o
                         maxLength={3}
                         placeholder="0 to 120"
                     />
+                </div>
+
+                <div>
+                    <FormField
+                        label="Low stock alert at (optional)"
+                        registration={register('reorder_level')}
+                        error={errors.reorder_level}
+                        filter={reorderFilter}
+                        maxLength={6}
+                        placeholder="e.g. 2"
+                    />
+                    <p className="mt-1 text-xs text-slate-500">
+                        {type === 'batch'
+                            ? 'The team gets a "Low stock" alert when the quantity in stock is this or less.'
+                            : 'The team gets a "Low stock" alert when our own machines in stock are this many or fewer.'}{' '}
+                        Leave empty for no alert.
+                    </p>
                 </div>
 
                 <FormTextarea

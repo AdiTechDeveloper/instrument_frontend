@@ -34,3 +34,14 @@ export function receivableRows(movement) {
     (i) => i.unit && (out.includes(i.unit.status.value) || ['pickup_in_transit', 'returned'].includes(i.unit.status.value))
   )
 }
+
+/** Machines of the movement a pickup can take: on its list and already collected, or still at the hospital / vendor. */
+export const pickupChoices = (d) => {
+  const out = COLLECTABLE_FROM[d.movement?.type?.value] ?? []
+  return (d.movement?.units ?? []).filter(
+    (u) => !u.returned && (out.includes(u.status.value) || (u.status.value === 'pickup_in_transit' && d.unit_ids?.includes(u.id))),
+  )
+}
+
+/** Machines a job is about: its own list, or every machine of the movement not back yet. */
+export const jobUnits = (d) => (d.movement?.units ?? []).filter((u) => (d.unit_ids ? d.unit_ids.includes(u.id) : !u.returned))

@@ -90,6 +90,8 @@ export default function InStockUnitPicker({
               <span className="ml-2 text-slate-600">{u.product?.name}</span>
               <span className="ml-2 text-xs text-slate-500">{u.product?.manufacturer?.name}</span>
               {u.ownership === 'customer' && <span className="badge badge-purple ml-2">Customer{u.owner_hospital ? `: ${u.owner_hospital.name}` : ''}</span>}
+              {/* A customer's machine that became ours (buyback / standby kept): not new */}
+              {u.used && <span className="badge ml-2 bg-amber-50 text-amber-800" title={`Ours since ${u.used.since}`}>Used</span>}
               {query.status?.includes(',') && <span className="ml-2 text-xs text-slate-500">{u.status?.label}</span>}
             </div>
             <button type="button" onClick={() => onAdd(u)} disabled={disabled} className="btn btn-secondary btn-sm">

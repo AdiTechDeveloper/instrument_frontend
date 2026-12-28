@@ -1,17 +1,51 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Printer } from 'lucide-react'
+import { IndianRupee, Printer } from 'lucide-react'
+import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
-import { useGetPurchaseQuery } from '../../features/inventory/inventoryApi'
+import { useGetPurchaseQuery, useUpdatePurchaseCostsMutation } from '../../features/inventory/inventoryApi'
+import LinePricesModal from '../componenets/sales/LinePricesModal'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import { formatDate, money, openFile } from '../lib/download'
+
+/** Costs not known when the purchase was entered (or a correction); the totals are worked out again. */
+function CostsModal({ purchase, onClose }) {
+  const [save, { isLoading }] = useUpdatePurchaseCostsMutation()
+  const lines = purchase.items.map((i) => ({
+    id: i.id,
+    title: `${i.product.name}${i.product.model_number ? ` (${i.product.model_number})` : ''}`,
+    sub: `Qty ${i.qty}`,
+    qty: i.qty,
+    value: i.unit_cost,
+  }))
+
+  const submit = async (items) => {
+    await save({ id: purchase.id, items }).unwrap()
+    toast.success('Costs saved.')
+  }
+
+  return (
+    <LinePricesModal
+      title={purchase.costs_pending ? 'Add costs' : 'Edit costs'}
+      intro="Cost of one piece on each line, from the supplier's invoice. A box can stay empty if it is still not known."
+      lines={lines}
+      field="unit_cost"
+      label="Unit cost (₹)"
+      onSubmit={submit}
+      saving={isLoading}
+      onClose={onClose}
+      submitLabel={() => 'Save costs'}
+    />
+  )
+}
 
 export default function PurchaseDetailPage() {
   const { id } = useParams()
   const { can } = usePermission()
   const showCost = can('prices.view')
   const [printing, setPrinting] = useState(null)
+  const [costing, setCosting] = useState(false)
 
   const { data, isLoading, isError, refetch } = useGetPurchaseQuery(id)
   const p = data?.data
@@ -48,6 +82,12 @@ export default function PurchaseDetailPage() {
             {p.manufacturer?.name ?? p.supplier_name} · {p.invoice_no}
           </h1>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {p.can?.edit_costs && (
+          <button onClick={() => setCosting(true)} className={`btn ${p.costs_pending ? 'btn-primary' : 'btn-secondary'}`}>
+            <IndianRupee size={16} /> {p.costs_pending ? 'Add costs' : 'Edit costs'}
+          </button>
+        )}
         {unitCount > 0 && (
           <button
             onClick={() => print('all', `/purchases/${p.id}/labels`)}
@@ -57,7 +97,15 @@ export default function PurchaseDetailPage() {
             <Printer size={16} /> {printing === 'all' ? 'Preparing...' : `Print all labels (${unitCount})`}
           </button>
         )}
+        </div>
       </div>
+
+      {showCost && p.costs_pending && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+          <span className="font-medium">Costs pending.</span> Some lines were saved without a cost, so the total is not complete.
+          {p.can?.edit_costs ? ' Press "Add costs" when they are known.' : ''}
+        </div>
+      )}
 
       <div className="card grid gap-4 p-5 text-sm sm:grid-cols-4">
         <div>
@@ -95,7 +143,13 @@ export default function PurchaseDetailPage() {
               Qty {item.qty}
               {showCost && (
                 <>
-                  {' '}× {money(item.unit_cost)} = <span className="font-medium">{money(item.line_total)}</span>
+                  {item.unit_cost == null ? (
+                    <span className="text-amber-700"> · cost not set</span>
+                  ) : (
+                    <>
+                      {' '}× {money(item.unit_cost)} = <span className="font-medium">{money(item.line_total)}</span>
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -139,6 +193,8 @@ export default function PurchaseDetailPage() {
           )}
         </div>
       ))}
+
+      {costing && <CostsModal purchase={p} onClose={() => setCosting(false)} />}
     </div>
   )
 }

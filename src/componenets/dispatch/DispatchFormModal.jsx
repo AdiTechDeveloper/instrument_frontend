@@ -10,8 +10,11 @@ import {
   useGetActiveUserOptionsQuery,
   useGetDispatchDefaultsQuery,
 } from '../../../features/dispatch/dispatchApi'
+import useExtendEndDate from '../../hooks/useExtendEndDate'
+import { formatDate } from '../../lib/download'
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const todayIso = () => new Date().toISOString().slice(0, 10)
 
 function FieldError({ error }) {
   return error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null
@@ -42,11 +45,18 @@ export default function DispatchFormModal(props) {
 // noOtp: no OTP for a repair vendor (deliver or pickup) or a repair pickup, so the OTP number boxes are hidden
 // repairPickup: customer's machines for repair; toIdentify: its machines not known yet (collected with a tick);
 // standbyToDeliver: the job's standby units that can go out in the same trip (that delivery needs the OTP)
-// failedToPickup: replacement standby delivery: the failed units that can come back in the same trip
+// failedToPickup: replacement standby delivery: the failed units that can come back in the same trip; buyback sale
+// delivery: the standby units the new machine replaces (failed: false)
+// extendKind ('demo' | 'emergency') + currentEnd: on a partial pickup, a new end date for the units that stay
+// pickupThere: delivery of a demo / standby / emergency: its machines at the hospital, which can come back in the same
+// trip (the person decides there, or only the ones ticked)
 function DispatchForm({
   movementId, unitId, direction, title, onClose, onCreated, defaults,
   pickupUnits = [], noOtp = false, repairPickup = false, toIdentify = [], standbyToDeliver = [], failedToPickup = [],
+  extendKind = null, currentEnd = null, pickupThere = [],
 }) {
+  const [extend] = useExtendEndDate(extendKind ?? 'demo')
+  const [stayUntil, setStayUntil] = useState('')
   const { data: channels } = useGetDeliveryChannelsQuery()
   const { data: users } = useGetActiveUserOptionsQuery()
   const [createDispatch, { isLoading }] = useCreateDispatchMutation()
@@ -58,18 +68,28 @@ function DispatchForm({
   // Hospital OT contact + doctor numbers prefilled (can be changed)
   const [phone1, setPhone1] = useState(phoneDigits(defaults.data?.otp_phone_1))
   const [phone2, setPhone2] = useState(phoneDigits(defaults.data?.otp_phone_2))
+  // Whose number it is (shown with the number when the OTP is sent)
+  const [name1, setName1] = useState(defaults.data?.otp_name_1 ?? '')
+  const [name2, setName2] = useState(defaults.data?.otp_name_2 ?? '')
   const [proofs, setProofs] = useState([])
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
   // Pickup (partial return) or a repair job delivery (some machines back): choose when there are 2+ units
   const choosable = pickupUnits.length > 1
   const [chosen, setChosen] = useState(() => pickupUnits.map((u) => u.id))
+  // Pickup of only some units of a demo / emergency
+  const partial = Boolean(extendKind) && direction === 'pickup' && choosable && chosen.length > 0 && chosen.length < pickupUnits.length
 
   const inHouse = channel === 'in_house'
   const [withStandby, setWithStandby] = useState(standbyToDeliver.length > 0)
   const standbyTrip = withStandby && standbyToDeliver.length > 0
   const [withFailed, setWithFailed] = useState(failedToPickup.length > 0)
   const failedTrip = withFailed && failedToPickup.length > 0
+  // Delivery + a pickup at the same hospital in one trip. "Decide there" = every machine there is on the pickup.
+  const [withPickup, setWithPickup] = useState(false)
+  const pickupTrip = withPickup && pickupThere.length > 0
+  const [pickNow, setPickNow] = useState(() => pickupThere.map((u) => u.id))
+  const [decideThere, setDecideThere] = useState(true)
   // Courier / porter pickup: no OTP (the office receives it by scanning). Standby going in the same trip: OTP numbers for it.
   const withOtp = (!noOtp && (direction !== 'pickup' || inHouse)) || standbyTrip
 
@@ -95,7 +115,9 @@ function DispatchForm({
       if (phone2 && !/^[6-9]\d{9}$/.test(phone2)) e.otp_phone_2 = bad
     }
     if (withOtp && phone1.trim() && phone1.trim() === phone2.trim()) e.otp_phone_2 = 'The two OTP numbers must be different.'
+    if (partial && stayUntil && stayUntil < todayIso()) e.stay_until = 'The new end date cannot be in the past.'
     if (choosable && chosen.length === 0) e.unit_ids = direction === 'pickup' ? 'Choose at least one unit to pick up.' : 'Choose at least one machine to send.'
+    if (pickupTrip && !decideThere && pickNow.length === 0) e.pickup_unit_ids = 'Tick at least one machine to bring back, or choose "Decide at the hospital".'
     setErrors(e)
     if (Object.keys(e).length) return
 
@@ -109,27 +131,43 @@ function DispatchForm({
     if (trackingRef.trim()) fd.append('tracking_ref', trackingRef.trim())
     if (withOtp && phone1.trim()) fd.append('otp_phone_1', phone1.trim())
     if (withOtp && phone2.trim()) fd.append('otp_phone_2', phone2.trim())
+    if (withOtp && phone1.trim() && name1.trim()) fd.append('otp_name_1', name1.trim())
+    if (withOtp && phone2.trim() && name2.trim()) fd.append('otp_name_2', name2.trim())
     proofs.forEach((f) => fd.append('proofs[]', f))
     // Send only when some units are chosen; all chosen = full pickup
     if (choosable && chosen.length < pickupUnits.length) chosen.forEach((id) => fd.append('unit_ids[]', id))
     if (standbyTrip) fd.append('with_standby', '1')
     if (failedTrip) fd.append('with_failed_pickup', '1')
+    if (pickupTrip) {
+      fd.append('with_pickup', '1')
+      if (!decideThere && pickNow.length < pickupThere.length) pickNow.forEach((id) => fd.append('pickup_unit_ids[]', id))
+    }
 
     try {
       const res = await createDispatch(fd).unwrap()
-      toast.success(direction === 'deliver' ? (failedTrip ? 'Delivery and pickup of the failed unit scheduled (one trip).' : 'Delivery created. Unit is out for delivery.') : standbyTrip ? 'Pickup and standby delivery scheduled (one trip).' : 'Pickup scheduled.')
+      toast.success(direction === 'deliver' ? (pickupTrip ? 'Delivery and pickup scheduled (one trip, same person).' : failedTrip ? `Delivery and pickup of the ${failedToPickup.some((u) => u.failed) ? 'failed' : 'standby'} unit scheduled (one trip).` : 'Delivery created. Unit is out for delivery.') : standbyTrip ? 'Pickup and standby delivery scheduled (one trip).' : 'Pickup scheduled.')
       onCreated?.(res.data)
+      // The units that stay: new end date (the pickup is already saved even if this fails)
+      if (partial && stayUntil && stayUntil !== currentEnd) {
+        try {
+          await extend({ id: movementId, expected_return_date: stayUntil, reason: 'Units not picked up yet' }).unwrap()
+          toast.success(`The units that stay now end on ${formatDate(stayUntil)}.`)
+        } catch (err) {
+          toast.error(err?.data?.errors?.expected_return_date?.[0] ?? 'The pickup is saved, but the end date was not changed. Use "Change end date".')
+        }
+      }
       onClose()
     } catch (err) {
       const fieldErrors = err?.data?.errors
       if (fieldErrors) {
         const mapped = {}
         Object.entries(fieldErrors).forEach(([k, m]) => {
-          mapped[k.startsWith('proofs') ? 'proofs' : k.startsWith('unit_ids') ? 'unit_ids' : k] = m[0]
+          mapped[k.startsWith('proofs') ? 'proofs' : k.startsWith('pickup_unit_ids') ? 'pickup_unit_ids' : k.startsWith('unit_ids') ? 'unit_ids' : k] = m[0]
         })
         setErrors(mapped)
         // Errors such as movement / direction do not belong to any field
-        const general = mapped.movement ?? mapped.direction ?? mapped.unit_id ?? mapped.with_standby ?? mapped.with_failed_pickup
+        const general = mapped.movement ?? mapped.direction ?? mapped.unit_id ?? mapped.with_standby ?? mapped.with_failed_pickup ?? mapped.with_pickup
+          ?? (pickupTrip ? mapped.unit_ids : undefined)
         if (general) toast.error(general)
       }
     }
@@ -169,6 +207,7 @@ function DispatchForm({
                   />
                   <span className="font-mono">{u.serial_no}</span>
                   <span className="text-slate-600">{u.product}</span>
+                  {u.mfr_serial_no && <span className="text-xs text-slate-500">Mfr {u.mfr_serial_no}</span>}
                 </label>
               ))}
             </div>
@@ -176,6 +215,21 @@ function DispatchForm({
               {direction === 'pickup' ? 'The rest stay at the hospital and can be picked up later.' : 'The rest stay here and can be sent later.'}
             </p>
             <FieldError error={errors.unit_ids} />
+            {partial && (
+              <div className="mt-3">
+                <label htmlFor="stay-until" className="label mb-1.5 block">New end date for the units that stay (optional)</label>
+                <input
+                  id="stay-until"
+                  type="date"
+                  min={todayIso()}
+                  value={stayUntil}
+                  onChange={(e) => setStayUntil(e.target.value)}
+                  className={`input max-w-xs ${errors.stay_until ? 'input-error' : ''}`}
+                />
+                <p className="mt-1 text-xs text-slate-500">Now ends on {currentEnd ? formatDate(currentEnd) : '-'}. Leave empty to keep it.</p>
+                <FieldError error={errors.stay_until} />
+              </div>
+            )}
           </div>
         )}
 
@@ -245,12 +299,60 @@ function DispatchForm({
             <label className="flex items-start gap-2">
               <input type="checkbox" checked={withFailed} onChange={(e) => setWithFailed(e.target.checked)} className="mt-0.5" />
               <span>
-                <span className="font-medium">Pick up the failed unit in the same trip</span>
+                <span className="font-medium">{failedToPickup.some((u) => u.failed) ? 'Pick up the failed unit in the same trip' : 'Pick up the standby unit in the same trip'}</span>
                 <span className="block text-xs text-slate-600">
-                  {failedToPickup.map((u) => `${u.serial_no} ${u.product ?? ''}`.trim()).join(', ')} · collected by scanning its label (no OTP); it goes to repair when it reaches the office.
+                  {failedToPickup.map((u) => `${u.serial_no} ${u.product ?? ''}`.trim()).join(', ')} · collected by scanning its label (no OTP);{' '}
+                  {failedToPickup.some((u) => u.failed) ? 'it goes to repair when it reaches the office.' : 'the new machine replaces it, so it comes back to the office.'}
                 </span>
               </span>
             </label>
+          </div>
+        )}
+        {pickupThere.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={withPickup} onChange={(e) => (setWithPickup(e.target.checked), setErrors({}))} className="mt-0.5" />
+              <span>
+                <span className="font-medium">Also pick up from the hospital in the same trip</span>
+                <span className="block text-xs text-slate-600">
+                  {pickupThere.length} machine(s) there now. The same person / channel gets both jobs; what comes back is collected by scanning.
+                </span>
+              </span>
+            </label>
+            {pickupTrip && (
+              <div className="space-y-2 pl-6">
+                <label className="flex items-start gap-2">
+                  <input type="radio" name="pickup-mode" checked={decideThere} onChange={() => setDecideThere(true)} className="mt-0.5" />
+                  <span>
+                    Decide at the hospital
+                    <span className="block text-xs text-slate-600">Every machine there is on the pickup; the person scans what they take, then &ldquo;Finish pickup&rdquo;.</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input type="radio" name="pickup-mode" checked={!decideThere} onChange={() => setDecideThere(false)} className="mt-0.5" />
+                  <span>Only these (known now)</span>
+                </label>
+                {!decideThere && (
+                  <ul className="space-y-1 pl-6">
+                    {pickupThere.map((u) => (
+                      <li key={u.id}>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={pickNow.includes(u.id)}
+                            onChange={(e) => (setPickNow((l) => (e.target.checked ? [...l, u.id] : l.filter((x) => x !== u.id))), setErrors({}))}
+                          />
+                          <span className="font-mono">{u.serial_no}</span>
+                          <span className="text-slate-600">{u.product}</span>
+                          {u.mfr_serial_no && <span className="text-xs text-slate-500">Mfr {u.mfr_serial_no}</span>}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <FieldError error={errors.pickup_unit_ids} />
+              </div>
+            )}
           </div>
         )}
         {noOtp && !standbyTrip ? (
@@ -286,6 +388,15 @@ function DispatchForm({
                 className={`input ${errors.otp_phone_1 ? 'input-error' : ''}`}
               />
               <FieldError error={errors.otp_phone_1} />
+              <input
+                value={name1}
+                onChange={(e) => setName1(e.target.value)}
+                maxLength={60}
+                aria-label="Name for OTP phone 1"
+                placeholder="Name (e.g. OT nurse Priya)"
+                className={`input mt-2 ${errors.otp_name_1 ? 'input-error' : ''}`}
+              />
+              <FieldError error={errors.otp_name_1} />
             </div>
             <div>
               <label className="label mb-1.5 block">OTP phone 2</label>
@@ -297,6 +408,15 @@ function DispatchForm({
                 className={`input ${errors.otp_phone_2 ? 'input-error' : ''}`}
               />
               <FieldError error={errors.otp_phone_2} />
+              <input
+                value={name2}
+                onChange={(e) => setName2(e.target.value)}
+                maxLength={60}
+                aria-label="Name for OTP phone 2"
+                placeholder="Name (e.g. Dr Shah)"
+                className={`input mt-2 ${errors.otp_name_2 ? 'input-error' : ''}`}
+              />
+              <FieldError error={errors.otp_name_2} />
             </div>
           </div>
           </div>

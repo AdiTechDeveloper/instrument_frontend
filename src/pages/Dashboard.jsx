@@ -21,7 +21,7 @@ import TrackMachine from '../componenets/dashboard/TrackMachine'
 import MachinesOutModal from '../componenets/dashboard/MachinesOutModal'
 
 // The home page in 4 parts: 1 quick links (inward / outward), 2 track a machine by serial, 3 what needs attention now,
-// 4 business insights for a period.
+// 4 business insights for a period (super admin only).
 
 // Where our machines are: status -> 6 parts (each part always has its own colour, whatever the counts)
 const FLEET = [
@@ -120,7 +120,7 @@ const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
 
 export default function DashboardPage() {
   const user = useSelector((state) => state.auth.user)
-  const { can } = usePermission()
+  const { can, isSuperAdmin } = usePermission()
   const today = todayISO()
   const quickGroups = useQuickLinks()
   const [outView, setOutView] = useState(null)
@@ -166,16 +166,19 @@ export default function DashboardPage() {
     d.my_jobs > 0 && { label: 'My open jobs', value: d.my_jobs, to: '/my-jobs', level: 'warning', hint: staffView ? `${openJobs.filter((j) => j.direction === 'deliver').length} deliveries · ${openJobs.filter((j) => j.direction === 'pickup').length} pickups` : undefined },
     d.dispatches && { label: 'Pickups to do', value: d.dispatches.pickups_pending, to: '/dispatches', level: 'warning' },
     d.dispatches && { label: 'To receive / check at the office', value: d.dispatches.to_receive, to: '/scan', level: 'warning' },
-    d.sales && { label: 'Sales to dispatch', value: d.sales.to_dispatch, to: '/sales?status=open', level: 'warning' },
+    d.sales && { label: 'Sales to dispatch', value: d.sales.to_dispatch, to: '/sales?status=open', level: 'warning' },
+    d.sales && { label: 'Sales without a bill', value: d.sales.bills_pending, to: '/sales?bill=pending', level: 'info', tag: 'Make the bill when needed' },
     d.repairs && { label: 'Repairs needing standby', value: d.repairs.standby_needed, to: '/standby/new', level: 'warning' },
     d.demos && { label: 'Demos ending soon', value: d.demos.ending_soon, to: '/demos?state=ending_soon', level: 'warning' },
-    d.low_stock && { label: 'Accessories to reorder', value: d.low_stock.length, to: '/stock?tab=accessories', level: 'warning', tag: 'Reorder' },
+    d.low_stock && { label: 'Stock to reorder', value: d.low_stock.length, to: '/stock?tab=low', level: 'warning', tag: 'Reorder' },
     d.sales && { label: 'Warranties ending in 90 days', value: d.sales.warranty_expiring, to: '/amc?state=renewal_due', level: 'warning', tag: 'Renewal chance' },
     d.sales && { label: 'AMCs ending in 90 days', value: d.sales.amc_expiring, to: '/amc', level: 'warning', tag: 'Renewal chance' },
   ].filter((a) => a && (a.always || a.value > 0))
   const onlyInfo = alerts.every((a) => a.level === 'info')
 
   // ---- Part 4: insights for the period
+  // Business insights: super admin only (the server sends these numbers to the super admin only)
+  const ins = isSuperAdmin ? d : {}
   const p = d.period
   const shown = periodText(p.from, p.to)
   const prevText = `Before = ${periodText(p.prev_from, p.prev_to)}`
@@ -186,7 +189,7 @@ export default function DashboardPage() {
   const canDrill = p.from !== p.to
   const drill = (key) => (daily ? setPeriod(key, key) : setPeriod(...monthRange(key, today)))
 
-  const s = d.sales
+  const s = ins.sales
   const withMoney = s?.period_total !== undefined
   const trend = s?.trend ?? []
   const salesBars = trend.map((m, i) => ({
@@ -194,24 +197,24 @@ export default function DashboardPage() {
     label: bucketLabel(m.key, i),
     long: bucketLong(m.key),
     value: withMoney ? Number(m.total) : m.count,
-    tip: withMoney ? `${money(m.total)} · ${plural(m.count, 'invoice')}` : plural(m.count, 'invoice'),
+    tip: withMoney ? `${money(m.total)} · ${plural(m.count, 'sale')}` : plural(m.count, 'sale'),
   }))
 
   const kpis = [
     s && withMoney && { label: 'Sales (incl. GST)', value: rupeesCompact(s.period_total), now: Number(s.period_total), before: Number(s.prev.total), beforeText: rupeesCompact(s.prev.total), to: '/sales' },
-    s && { label: 'Tax invoices', value: countText(s.period_count), now: s.period_count, before: s.prev.count, to: '/sales' },
+    s && { label: 'Sales made', value: countText(s.period_count), now: s.period_count, before: s.prev.count, to: '/sales' },
     s && { label: 'Machines sold', value: countText(s.period_units), now: s.period_units, before: s.prev.units, to: '/sales' },
-    d.demos && { label: 'Demos given', value: countText(d.demos.period_given), now: d.demos.period_given, before: d.demos.prev.given, to: '/demos' },
-    d.demos && { label: 'Demos bought', value: countText(d.demos.period_converted), now: d.demos.period_converted, before: d.demos.prev.converted, to: '/demos' },
-    d.repairs && { label: 'Repairs booked', value: countText(d.repairs.period_opened), now: d.repairs.period_opened, before: d.repairs.prev.opened, better: 'down', to: '/repairs' },
-    d.repairs && { label: 'Repairs finished', value: countText(d.repairs.period_closed), now: d.repairs.period_closed, before: d.repairs.prev.closed, to: '/repairs' },
-    d.dispatches && { label: 'Deliveries done', value: countText(d.dispatches.period_deliveries), now: d.dispatches.period_deliveries, before: d.dispatches.prev.deliveries, to: '/dispatches' },
+    ins.demos && { label: 'Demos given', value: countText(ins.demos.period_given), now: ins.demos.period_given, before: ins.demos.prev.given, to: '/demos' },
+    ins.demos && { label: 'Demos bought', value: countText(ins.demos.period_converted), now: ins.demos.period_converted, before: ins.demos.prev.converted, to: '/demos' },
+    ins.repairs && { label: 'Repairs booked', value: countText(ins.repairs.period_opened), now: ins.repairs.period_opened, before: ins.repairs.prev.opened, better: 'down', to: '/repairs' },
+    ins.repairs && { label: 'Repairs finished', value: countText(ins.repairs.period_closed), now: ins.repairs.period_closed, before: ins.repairs.prev.closed, to: '/repairs' },
+    ins.dispatches && { label: 'Deliveries done', value: countText(ins.dispatches.period_deliveries), now: ins.dispatches.period_deliveries, before: ins.dispatches.prev.deliveries, to: '/dispatches' },
   ].filter(Boolean)
 
-  const demoEnded = d.demos ? d.demos.period_converted + d.demos.period_returned : 0
-  const conversion = percent(d.demos?.period_converted ?? 0, demoEnded)
+  const demoEnded = ins.demos ? ins.demos.period_converted + ins.demos.period_returned : 0
+  const conversion = percent(ins.demos?.period_converted ?? 0, demoEnded)
 
-  const byStatus = Object.fromEntries((d.units?.by_status ?? []).map((r) => [r.value, r.count]))
+  const byStatus = Object.fromEntries((ins.units?.by_status ?? []).map((r) => [r.value, r.count]))
   const known = FLEET.flatMap((f) => f.statuses ?? [])
   const fleet = FLEET.map((f) => ({
     ...f,
@@ -220,7 +223,7 @@ export default function DashboardPage() {
       : Object.entries(byStatus).filter(([st]) => !known.includes(st)).reduce((sum, [, c]) => sum + c, 0),
   }))
 
-  const hasInsights = kpis.length > 0 || Boolean(s || d.demos || d.units)
+  const hasInsights = isSuperAdmin && (kpis.length > 0 || Boolean(s || ins.demos || ins.units))
   // Parts are numbered in the order they show (a user without a module simply has fewer)
   const parts = [quickGroups.length > 0 && 'quick', can('units.view') && 'track', 'attention', hasInsights && 'insights'].filter(Boolean)
   const num = (key) => parts.indexOf(key) + 1
@@ -229,7 +232,7 @@ export default function DashboardPage() {
     <div className="space-y-8">
       <div>
         <h1 className="page-title">Welcome, {user.name}</h1>
-        <p className="text-sm text-slate-500">Start a job, find a machine, see what needs attention and how the business is doing.</p>
+        <p className="text-sm text-slate-500">Start a job, find a machine{isSuperAdmin ? ', see what needs attention and how the business is doing.' : ' and see what needs attention.'}</p>
       </div>
 
       {quickGroups.length > 0 && (
@@ -274,16 +277,16 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {(s || d.demos) && (
+            {(s || ins.demos) && (
               <div className="grid gap-3 lg:grid-cols-3">
                 {s && (
                   <ChartCard
-                    className={d.demos ? 'lg:col-span-2' : 'lg:col-span-3'}
-                    title={`${withMoney ? 'Sales' : 'Invoices'} ${daily ? 'day by day' : 'by month'}`}
-                    subtitle={`${withMoney ? `₹ incl. GST · this month so far ${money(s.this_month_total)}` : 'Number of tax invoices'}${canDrill ? ` · click a ${daily ? 'day' : 'month'} to zoom in` : ''}`}
+                    className={ins.demos ? 'lg:col-span-2' : 'lg:col-span-3'}
+                    title={`Sales ${daily ? 'day by day' : 'by month'}`}
+                    subtitle={`${withMoney ? `₹ incl. GST · this month so far ${money(s.this_month_total)}` : 'Number of sales'}${canDrill ? ` · click a ${daily ? 'day' : 'month'} to zoom in` : ''}`}
                     busy={busy}
                     table={{
-                      columns: withMoney ? [daily ? 'Day' : 'Month', 'Invoices', 'Sales (₹)'] : [daily ? 'Day' : 'Month', 'Invoices'],
+                      columns: withMoney ? [daily ? 'Day' : 'Month', 'Sales', 'Sales (₹)'] : [daily ? 'Day' : 'Month', 'Sales'],
                       rows: trend.map((m) => (withMoney ? [bucketLong(m.key), m.count, money(m.total)] : [bucketLong(m.key), m.count])),
                     }}
                   >
@@ -296,7 +299,7 @@ export default function DashboardPage() {
                     />
                   </ChartCard>
                 )}
-                {d.demos && (
+                {ins.demos && (
                   <ChartCard title="Demo to sale" subtitle="Demos that ended in this period">
                     {demoEnded === 0 ? (
                       <p className="py-6 text-center text-sm text-slate-500">No demo ended in this period.</p>
@@ -307,24 +310,24 @@ export default function DashboardPage() {
                           <div className="h-2 rounded-full" style={{ width: `${conversion}%`, background: SERIES[0] }} />
                         </div>
                         <p className="text-sm text-slate-600">
-                          {d.demos.period_converted} of {demoEnded} demos were bought; {d.demos.period_returned} came back.
+                          {ins.demos.period_converted} of {demoEnded} demos were bought; {ins.demos.period_returned} came back.
                         </p>
                       </div>
                     )}
-                    <p className="mt-3 text-xs text-slate-500">Now: {d.demos.active} demos active, {d.demos.ending_soon} ending soon.</p>
+                    <p className="mt-3 text-xs text-slate-500">Now: {ins.demos.active} demos active, {ins.demos.ending_soon} ending soon.</p>
                   </ChartCard>
                 )}
               </div>
             )}
 
-            {(s || d.units) && (
+            {(s || ins.units) && (
               <div className="grid gap-3 lg:grid-cols-3">
                 {s && (
                   <ChartCard
                     title="Top hospitals"
-                    subtitle={withMoney ? 'By sales value' : 'By invoices'}
+                    subtitle={withMoney ? 'By sales value' : 'By number of sales'}
                     table={{
-                      columns: withMoney ? ['Hospital', 'Invoices', 'Sales (₹)'] : ['Hospital', 'Invoices'],
+                      columns: withMoney ? ['Hospital', 'Sales', 'Sales (₹)'] : ['Hospital', 'Sales'],
                       rows: s.top_hospitals.map((h) => (withMoney ? [h.hospital, h.count, money(h.total)] : [h.hospital, h.count])),
                     }}
                   >
@@ -335,7 +338,7 @@ export default function DashboardPage() {
                           label: h.hospital,
                           value: withMoney ? Number(h.total) : h.count,
                           text: withMoney ? rupeesCompact(h.total) : countText(h.count),
-                          tip: plural(h.count, 'invoice'),
+                          tip: plural(h.count, 'sale'),
                           to: h.hospital_id ? `/sales?hospital_id=${h.hospital_id}` : undefined,
                         }))}
                       />
@@ -353,12 +356,12 @@ export default function DashboardPage() {
                     )}
                   </ChartCard>
                 )}
-                {d.units && (
+                {ins.units && (
                   <ChartCard
                     className={s ? '' : 'lg:col-span-3'}
                     title="Where our machines are now"
-                    subtitle={`${d.units.own_total} own units · ${d.units.repair_stock} customer machines with us`}
-                    table={{ columns: ['Where', 'Units', 'Share'], rows: fleet.map((f) => [f.label, f.value, `${percent(f.value, d.units.own_total)}%`]) }}
+                    subtitle={`${ins.units.own_total} own units · ${ins.units.repair_stock} customer machines with us`}
+                    table={{ columns: ['Where', 'Units', 'Share'], rows: fleet.map((f) => [f.label, f.value, `${percent(f.value, ins.units.own_total)}%`]) }}
                   >
                     <SegmentedBar parts={fleet} />
                   </ChartCard>

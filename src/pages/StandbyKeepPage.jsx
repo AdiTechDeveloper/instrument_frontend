@@ -7,7 +7,7 @@ import ConvertToSaleForm from '../componenets/sales/ConvertToSaleForm'
 
 /**
  * Standby case: the customer's machine (A) cannot be repaired and the customer keeps our standby unit(s) for good.
- * A normal sale bill (tax invoice, price 0 by default, can be changed). If we sold A, its warranty / AMC is copied;
+ * A normal sale (delivery challan; the tax invoice later with "Make sale bill"; price 0 by default, can be changed). If we sold A, its warranty / AMC is copied;
  * if not, enter the warranty / AMC, counted from the standby day. A becomes ours (it stays under repair).
  * Form: componenets/sales/ConvertToSaleForm.jsx (with out_units shaped like items).
  */
@@ -66,11 +66,11 @@ export default function StandbyKeepPage() {
       backLabel={`Standby case #${c.id}`}
       title="Customer keeps the standby unit"
       intro={
-        `Their machine ${a?.serial_no ?? ''} could not be repaired. The ticked standby units are sold to them now (tax invoice; the price is 0 by default, change it if agreed). ` +
+        `Their machine ${a?.serial_no ?? ''} could not be repaired. The ticked standby units are sold to them now (delivery challan; the tax invoice is made from the sale when needed; the price is 0 by default, change it if agreed). ` +
         (a?.sold_by_us
           ? 'We sold their machine, so the new unit gets the same warranty and AMC it had (same dates, from the original sale). '
           : 'We did not sell their machine, so enter the warranty and AMC; they count from the day the standby unit went to them. ') +
-        (sale ? `The bill notes refer to the original invoice ${sale.invoice_no ?? ''}${sale.invoice_date ? ` dated ${sale.invoice_date}` : ''}. ` : '') +
+        (sale?.invoice_no ? `The bill notes refer to the original ${sale.document ?? 'invoice'} ${sale.invoice_no}${sale.invoice_date ? ` dated ${sale.invoice_date}` : ''}. ` : '') +
         `Their machine becomes ours and stays "${a?.status?.label ?? 'Under repair'}" for scrap or repair later; its repair job is closed. Units not ticked stay out and are picked up as usual.`
       }
     />
