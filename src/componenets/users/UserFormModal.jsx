@@ -8,7 +8,7 @@ import FormField from '../ui/FormField'
 import FormSelect from '../ui/FormSelect'
 import FormCheckbox from '../ui/FormCheckbox'
 import PermissionPicker from './PermissionPicker'
-import { nameField, emailField, mobileField } from '../../lib/validators'
+import { nameField, usernameField, emailField, mobileField } from '../../lib/validators'
 import { phoneDigits } from '../../lib/inputFilters'
 import { applyServerErrors } from '../../lib/formErrors'
 import usePermission from '../../hooks/usePermission'
@@ -22,6 +22,7 @@ import {
 const buildSchema = (isEdit) =>
   z.object({
     name: nameField('Name', 150),
+    username: usernameField(),
     email: emailField(150).transform((v) => v.toLowerCase()),
     phone: mobileField(),
     password: isEdit
@@ -75,6 +76,7 @@ function UserForm({ user, access, onClose }) {
     resolver: zodResolver(schema),
     defaultValues: {
       name: user?.name ?? '',
+      username: user?.username ?? '',
       // A changed email waiting for its link shows here, so saving again keeps it
       email: user?.pending_email ?? user?.email ?? '',
       phone: phoneDigits(user?.phone),
@@ -120,7 +122,7 @@ function UserForm({ user, access, onClose }) {
         )
       } else {
         const res = await createUser(payload).unwrap()
-        toast.success(`User created. A link to confirm the email was sent to ${res.data.email}. They can sign in after opening it.`, { duration: 6000 })
+        toast.success(`User created. A link to confirm the email was sent to ${res.data.email}. After opening it they sign in with the username "${res.data.username}".`, { duration: 6000 })
       }
       onClose()
     } catch (err) {
@@ -144,6 +146,16 @@ function UserForm({ user, access, onClose }) {
             maxLength={150}
           />
           <FormField
+            label="Username (to sign in)"
+            registration={register('username')}
+            error={errors.username}
+            filter="username"
+            maxLength={50}
+            placeholder="e.g. ravi.kumar"
+            autoComplete="off"
+            autoCapitalize="none"
+          />
+          <FormField
             label="Email"
             registration={register('email')}
             error={errors.email}
@@ -151,19 +163,19 @@ function UserForm({ user, access, onClose }) {
             maxLength={150}
             autoComplete="off"
           />
-          <p className="-mt-2 text-xs text-slate-500 sm:col-span-2">
-            {isEdit && user.pending_email
-              ? `Current email ${user.email} works until the link sent to ${user.pending_email} is opened. Type ${user.email} to cancel the change.`
-              : isEdit && user.email_verified
-                ? 'A changed email is used only after the user opens the link sent to it. Until then the old email works.'
-                : 'A link is sent to this email. The user can sign in only after opening it, so use a real email they can open.'}
-          </p>
           <FormField
             label="Phone (optional)"
             registration={register('phone')}
             error={errors.phone}
             filter="phone"
           />
+          <p className="-mt-2 text-xs text-slate-500 sm:col-span-2">
+            {isEdit && user.pending_email
+              ? `Current email ${user.email} is used until the link sent to ${user.pending_email} is opened. Type ${user.email} to cancel the change.`
+              : isEdit && user.email_verified
+                ? 'A changed email is used only after the user opens the link sent to it. Until then the old email is used.'
+                : 'A link is sent to this email. The user can sign in only after opening it, so use a real email they can open.'}
+          </p>
           <FormField
             label={isEdit ? 'New password (optional)' : 'Password'}
             type="password"

@@ -9,7 +9,7 @@ import toast from 'react-hot-toast'
 import { saveAvatar, updateProfile } from '../../features/auth/authSlice'
 import Avatar from '../componenets/ui/Avatar'
 import FormField from '../componenets/ui/FormField'
-import { emailField, mobileField, nameField } from '../lib/validators'
+import { emailField, mobileField, nameField, usernameField } from '../lib/validators'
 import { phoneDigits } from '../lib/inputFilters'
 import { api } from '../lib/axios'
 
@@ -17,6 +17,7 @@ import { api } from '../lib/axios'
 // Backend rules: name 2-120, email max 150, phone optional max 30
 const schema = z.object({
     name: nameField('Name', 120).min(2, 'Name must be at least 2 characters'),
+    username: usernameField(),
     email: emailField(150),
     phone: mobileField(),
 })
@@ -144,6 +145,7 @@ export default function ProfilePage() {
         resolver: zodResolver(schema),
         defaultValues: {
             name: user.name,
+            username: user.username,
             // A changed email waiting for its link shows here, so saving again keeps it
             email: user.pending_email ?? user.email,
             phone: phoneDigits(user.phone),
@@ -158,7 +160,7 @@ export default function ProfilePage() {
             ).unwrap()
             // Done: back to the dashboard
             if (saved.pending_email && saved.pending_email !== user.pending_email) {
-                toast.success(`Profile updated. We have sent a link to ${saved.pending_email}. Your new email is used once you open it; until then sign in with ${saved.email}.`, { duration: 8000 })
+                toast.success(`Profile updated. We have sent a link to ${saved.pending_email}. Your new email is used once you open it; until then ${saved.email} is used.`, { duration: 8000 })
             } else {
                 toast.success('Profile updated.')
             }
@@ -196,11 +198,17 @@ export default function ProfilePage() {
                     filter="name" maxLength={120} />
 
                 <div>
+                    <FormField label="Username" registration={register('username')} error={errors.username}
+                        filter="username" maxLength={50} autoCapitalize="none" />
+                    <p className="mt-1 text-xs text-slate-500">You sign in with this username.</p>
+                </div>
+
+                <div>
                     <FormField label="Email" type="email" registration={register('email')} error={errors.email}
                         maxLength={150} />
                     {user.pending_email ? (
                         <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                            Waiting for confirmation: <b>{user.pending_email}</b>. Until you open the link sent there, sign in with {user.email}.
+                            Waiting for confirmation: <b>{user.pending_email}</b>. Until you open the link sent there, {user.email} is used.
                             {' '}To cancel the change, type {user.email} and save.
                             <button type="button" onClick={resendLink} disabled={sending} className="link-action ml-1">
                                 {sending ? 'Sending...' : 'Send link again'}

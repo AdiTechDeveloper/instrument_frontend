@@ -22,6 +22,12 @@ export const emailField = (max = 150) =>
     .email('Enter a valid email address')
     .max(max, `Email must be at most ${max} characters`)
 
+/** Sign in name, same rule as the backend (App\Support\Username). */
+export const usernameField = () =>
+  requiredString('Username', 50)
+    .min(3, 'Username must be at least 3 characters')
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, 'Use small letters, numbers and . _ - only, starting with a letter or number')
+
 const NAME_RE = /^[\p{L}\s.'-]+$/u
 const LETTERS_RE = /^[\p{L}\s]+$/u
 

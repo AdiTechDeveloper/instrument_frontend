@@ -96,6 +96,7 @@ export default function Topbar({ onMenuClick, collapsed = false, onToggleCollaps
             <div className="space-y-0.5 border-b p-4 text-sm">
               <Avatar user={user} size="lg" className="mb-2" />
               <p className="font-semibold text-slate-900">{user.name}</p>
+              <p className="text-slate-600">@{user.username}</p>
               <p className="text-slate-600">{user.email}</p>
               {user.phone && <p className="text-slate-600">{user.phone}</p>}
               <p className="pt-1 text-xs text-slate-500 capitalize">Role: {role}</p>

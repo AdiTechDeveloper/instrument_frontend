@@ -81,6 +81,7 @@ export default function UsersPage() {
       await updateUser({
         id: u.id,
         name: u.name,
+        username: u.username,
         // Keep a changed email that waits for its link
         email: u.pending_email ?? u.email,
         phone: u.phone,
@@ -101,7 +102,7 @@ export default function UsersPage() {
   const arrow = (field) => (sort === field ? (direction === 'asc' ? ' ↑' : ' ↓') : '')
   const hasFilters = Object.values(filters).some(Boolean)
   const showActions = can('users.update')
-  const colSpan = showActions ? 7 : 6
+  const colSpan = showActions ? 8 : 7
 
   return (
     <div>
@@ -120,7 +121,7 @@ export default function UsersPage() {
             value={filters.search}
             onChange={(e) => setFilter('search', e.target.value)}
             maxLength={100}
-            placeholder="Search name, email or phone"
+            placeholder="Search name, username, email or phone"
             className="input max-w-xs"
           />
 
@@ -163,6 +164,9 @@ export default function UsersPage() {
               <tr>
                 <th className="cursor-pointer px-4 py-3 whitespace-nowrap" onClick={() => toggleSort('name')}>
                   Name{arrow('name')}
+                </th>
+                <th className="cursor-pointer px-4 py-3 whitespace-nowrap" onClick={() => toggleSort('username')}>
+                  Username{arrow('username')}
                 </th>
                 <th className="cursor-pointer px-4 py-3 whitespace-nowrap" onClick={() => toggleSort('email')}>
                   Email{arrow('email')}
@@ -229,6 +233,7 @@ export default function UsersPage() {
                         </div>
                       </div>
                     </td>
+                    <td className="px-4 py-3 text-slate-600">{u.username}</td>
                     <td className="px-4 py-3 text-slate-600">
                       {u.email}
                       {!u.email_verified && (
@@ -237,7 +242,7 @@ export default function UsersPage() {
                         </div>
                       )}
                       {u.pending_email && (
-                        <div className="mt-0.5 text-xs text-amber-700" title="Used once the link sent to it is opened; the current email works until then">
+                        <div className="mt-0.5 text-xs text-amber-700" title="Used once the link sent to it is opened; the current email is used until then">
                           New email waiting: {u.pending_email}
                         </div>
                       )}

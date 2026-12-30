@@ -48,6 +48,11 @@ export const filters = {
     inputMode: 'numeric',
     max: 15,
   },
+  // Sign in name: capitals are turned to small letters
+  username: {
+    fn: (v) => v.toLowerCase().replace(/[^a-z0-9._-]/g, ''),
+    message: 'Only small letters, numbers and . _ - are allowed',
+  },
   email: {
     fn: (v) => v.replace(/[^A-Za-z0-9@._%+-]/g, ''),
     message: 'Spaces and special characters are not allowed in email',

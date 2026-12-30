@@ -10,7 +10,7 @@ import FormField from "../componenets/ui/FormField";
 import { Link, useSearchParams } from "react-router-dom";
 
 const schema = z.object({
-  email: z.string().min(1, "Email is required").email("Enter a valid email"),
+  username: z.string().trim().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -74,7 +74,7 @@ export default function LoginPage() {
   };
 
   // The lockout error is shown by the countdown, not the server's text
-  const serverError = error?.retry_after ? null : error?.errors?.email?.[0] || error?.message;
+  const serverError = error?.retry_after ? null : error?.errors?.username?.[0] || error?.message;
   const loading = status === "loading";
 
   return (
@@ -114,11 +114,13 @@ export default function LoginPage() {
           )}
 
           <FormField
-            label="Email"
-            registration={register("email")}
-            error={errors.email}
-            filter="email"
-            maxLength={150}
+            label="Username"
+            registration={register("username")}
+            error={errors.username}
+            filter="username"
+            maxLength={50}
+            autoComplete="username"
+            autoCapitalize="none"
           />
 
           <FormField
@@ -126,6 +128,7 @@ export default function LoginPage() {
             type="password"
             registration={register("password")}
             error={errors.password}
+            autoComplete="current-password"
           />
           <div className="-mt-1 text-right">
             <Link to="/forgot-password" className="link-action text-sm">
