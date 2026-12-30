@@ -24,8 +24,8 @@ const GROUPS = [
       { label: 'Sale', icon: ShoppingCart, list: '/sales', create: '/sales/new', view: 'sales.view', make: ['sales.create', 'prices.view'] },
       // Buyback: a repair machine's customer takes a new machine (starts from the repair job)
       { label: 'Buyback', icon: Replace, list: '/buybacks', create: '/buybacks/new', view: 'sales.view', make: ['sales.create', 'repairs.update', 'prices.view'] },
-      // Challans waiting for their tax invoice: "Make bill" on each
-      { label: 'Challan', icon: FileText, list: '/challans', create: '/challans', view: 'sales.view', make: ['sales.update', 'prices.view'], action: 'Make a bill from a challan', noList: true },
+      // Challans waiting for their tax invoice: "Make bill" on each (no "new" form, so the tile and "View all" open the same list)
+      { label: 'Challan', icon: FileText, list: '/challans', create: '/challans', view: 'sales.view', make: ['sales.update', 'prices.view'], action: 'Make a bill from a challan' },
       { label: 'Demo', icon: Presentation, list: '/demos', create: '/demos/new', view: 'demos.view', make: ['demos.create', 'prices.view'] },
       { label: 'Emergency', icon: Siren, list: '/emergencies', create: '/emergencies/new', view: 'emergencies.view', make: ['emergencies.create'] },
       { label: 'Standby', icon: Repeat, list: '/standby', create: '/standby/new', view: 'standby.view', make: ['standby.create'] },
@@ -45,7 +45,7 @@ export default function useQuickLinks() {
         const canView = can(l.view)
         if (!canMake && !canView) return null
         const action = canMake ? (l.action ?? `New ${l.label.toLowerCase()}`) : `Open ${l.label.toLowerCase()} list`
-        return { ...l, to: canMake ? l.create : l.list, action, showList: canMake && canView && !l.noList }
+        return { ...l, to: canMake ? l.create : l.list, action, showList: canMake && canView }
       })
       .filter(Boolean),
   })).filter((g) => g.links.length)
