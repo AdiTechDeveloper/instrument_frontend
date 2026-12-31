@@ -10,7 +10,7 @@ import FormField from "../componenets/ui/FormField";
 import { Link, useSearchParams } from "react-router-dom";
 
 const schema = z.object({
-  username: z.string().trim().min(1, "Username is required"),
+  username: z.string().trim().min(1, "Enter your username or email"),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -114,11 +114,11 @@ export default function LoginPage() {
           )}
 
           <FormField
-            label="Username"
+            label="Username or email"
             registration={register("username")}
             error={errors.username}
-            filter="username"
-            maxLength={50}
+            filter="login"
+            maxLength={255}
             autoComplete="username"
             autoCapitalize="none"
           />

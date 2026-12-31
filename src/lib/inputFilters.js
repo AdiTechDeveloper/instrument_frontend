@@ -53,6 +53,12 @@ export const filters = {
     fn: (v) => v.toLowerCase().replace(/[^a-z0-9._-]/g, ''),
     message: 'Only small letters, numbers and . _ - are allowed',
   },
+  // Sign in box: a username or an email (like Instagram), small letters, no spaces
+  login: {
+    fn: (v) => v.toLowerCase().replace(/[^a-z0-9@._%+-]/g, ''),
+    message: 'Spaces and special characters are not allowed',
+    inputMode: 'email',
+  },
   email: {
     fn: (v) => v.replace(/[^A-Za-z0-9@._%+-]/g, ''),
     message: 'Spaces and special characters are not allowed in email',
