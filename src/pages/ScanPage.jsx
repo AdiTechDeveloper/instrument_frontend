@@ -261,8 +261,9 @@ export default function ScanPage() {
               />
               {canReceive && (
                 <p className="text-xs text-slate-500">
-                  Machine is here at the office (the customer sent it, or the courier delivered our pickup)? Tap <b>Received at office</b>, then do the
-                  return check. Use <b>Collected (on the way)</b> only if it was picked up and has not reached the office yet.
+                  Machine is here at the office (the customer sent it, or the courier delivered our pickup)? Tap <b>Received at office</b>: our
+                  demo / standby / emergency machine goes back in stock at once (a faulty one is sent to a vendor from stock). Use{' '}
+                  <b>Collected (on the way)</b> only if it was picked up and has not reached the office yet.
                 </p>
               )}
               <div className="grid gap-2 sm:grid-cols-2">

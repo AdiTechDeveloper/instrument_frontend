@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { PackageCheck, Printer, RefreshCw, Trash2, Undo, Undo2 } from 'lucide-react'
+import { PackageCheck, Pencil, Printer, RefreshCw, Trash2, Undo, Undo2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
-import { useGetUnitQuery, useScrapUnitMutation, useUnitToStockMutation } from '../../features/inventory/inventoryApi'
+import { useGetUnitQuery, useScrapUnitMutation, useUnitToStockMutation, useUpdateMfrSerialMutation } from '../../features/inventory/inventoryApi'
 import ReasonModal from '../componenets/ui/ReasonModal'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import { holderText } from '../lib/holder'
@@ -14,6 +14,54 @@ import { useReverseUnitMutation } from '../../features/dispatch/dispatchApi'
 import DispatchFormModal from '../componenets/dispatch/DispatchFormModal'
 import Modal from '../componenets/ui/Modal'
 import RenewWarrantyModal from '../componenets/sales/RenewWarrantyModal'
+
+/** Correct the manufacturer serial (e.g. a placeholder from a quick stock entry). Our serial and QR label stay. */
+function MfrSerialModal({ unit, onClose }) {
+  const [value, setValue] = useState(unit.mfr_serial_no ?? '')
+  const [error, setError] = useState('')
+  const [save, { isLoading }] = useUpdateMfrSerialMutation()
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const v = value.trim()
+    if (!v) return setError('Enter the manufacturer serial number.')
+    if (!/^[A-Za-z0-9][A-Za-z0-9\-/._]*$/.test(v)) return setError('Use only letters, numbers and - / . _ (no spaces).')
+    try {
+      await save({ id: unit.id, mfr_serial_no: v }).unwrap()
+      toast.success('Manufacturer serial saved.')
+      onClose()
+    } catch (err) {
+      setError(err?.data?.errors?.mfr_serial_no?.[0] ?? 'Could not save.')
+    }
+  }
+
+  return (
+    <Modal title="Edit manufacturer serial" onClose={onClose} locked={isLoading} size="sm">
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-slate-600">
+          The serial on the machine&apos;s own plate. Our serial <span className="font-mono">{unit.serial_no}</span> and its QR label
+          do not change, so the printed label keeps working.
+        </p>
+        <div>
+          <label htmlFor="mfr-serial" className="label mb-1.5 block">Manufacturer serial</label>
+          <input
+            id="mfr-serial"
+            value={value}
+            maxLength={100}
+            autoFocus
+            onChange={(e) => (setValue(e.target.value.replace(/\s/g, '')), setError(''))}
+            className={`input font-mono ${error ? 'input-error' : ''}`}
+          />
+          {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={isLoading} className="btn btn-secondary">Back</button>
+          <button type="submit" disabled={isLoading} className="btn btn-primary">{isLoading ? 'Saving...' : 'Save'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
 
 function Info({ label, children }) {
   return (
@@ -31,6 +79,7 @@ export default function UnitDetailPage() {
   const [pickupOpen, setPickupOpen] = useState(false)
   const [reverseOpen, setReverseOpen] = useState(false)
   const [renewing, setRenewing] = useState(false)
+  const [editingSerial, setEditingSerial] = useState(false)
   // Our machine under repair at the office: 'stock' (it works) or 'scrap' (written off)
   const [disposing, setDisposing] = useState(null)
   const [toStock] = useUnitToStockMutation()
@@ -168,7 +217,14 @@ export default function UnitDetailPage() {
         <div className="card space-y-4 p-5 lg:col-span-2">
           <h2 className="font-semibold">Unit</h2>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Info label="Manufacturer serial"><span className="font-mono">{u.mfr_serial_no}</span></Info>
+            <Info label="Manufacturer serial">
+              <span className="font-mono">{u.mfr_serial_no ?? '-'}</span>
+              {u.can?.edit_mfr_serial && (
+                <button onClick={() => setEditingSerial(true)} className="link-action ml-2 inline-flex items-center gap-1 text-xs font-normal">
+                  <Pencil size={12} /> Edit
+                </button>
+              )}
+            </Info>
             <Info label="Ownership">
               <span className={`badge ${u.ownership === 'own' ? 'badge-blue' : 'badge-purple'}`}>
                 {u.ownership === 'own' ? 'Our stock' : 'Customer'}
@@ -286,6 +342,7 @@ export default function UnitDetailPage() {
         </ol>
       </div>
 
+      {editingSerial && <MfrSerialModal unit={u} onClose={() => setEditingSerial(false)} />}
       {renewing && u.warranty && (
         <RenewWarrantyModal w={u.warranty} title={`Renew · ${u.serial_no}`} onClose={() => setRenewing(false)} />
       )}

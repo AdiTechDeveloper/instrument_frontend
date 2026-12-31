@@ -27,12 +27,10 @@ export const DISPATCH_STATUS_CLASS = {
 // Movement types where the customer can bring the machine to the office: "Customer brought it back: scan" (MovementDispatches)
 export const RECEIVE_BY_SCAN_TYPES = ['demo', 'emergency', 'standby']
 
-/** Machines of this movement that are still with the customer, on the way, or waiting for the return check. */
+/** Machines of this movement that are still with the customer or on the way back (received = back in stock). */
 export function receivableRows(movement) {
   const out = COLLECTABLE_FROM[movement.type.value] ?? []
-  return movement.items.filter(
-    (i) => i.unit && (out.includes(i.unit.status.value) || ['pickup_in_transit', 'returned'].includes(i.unit.status.value))
-  )
+  return movement.items.filter((i) => i.unit && (out.includes(i.unit.status.value) || i.unit.status.value === 'pickup_in_transit'))
 }
 
 /** Machines of the movement a pickup can take: on its list and already collected, or still at the hospital / vendor. */

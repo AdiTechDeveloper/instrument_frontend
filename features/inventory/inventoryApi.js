@@ -45,6 +45,11 @@ export const inventoryApi = baseApi.injectEndpoints({
       query: (q) => ({ url: '/units/lookup', params: { q } }),
       keepUnusedDataFor: 0,
     }),
+    // Correct the manufacturer serial (plate). Our serial and its QR label stay the same ({ mfr_serial_no })
+    updateMfrSerial: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/units/${id}/mfr-serial`, method: 'put', data: body }),
+      invalidatesTags: (r, e, { id }) => [UNITS, { type: 'Unit', id }, { type: 'Movement', id: 'ANY' }],
+    }),
     // Our machine under repair at the office works: back to stock ({ note? })
     unitToStock: build.mutation({
       query: ({ id, ...body }) => ({ url: `/units/${id}/to-stock`, method: 'post', data: body }),
@@ -142,6 +147,7 @@ export const {
   useLazyGetUnitsQuery,
   useGetUnitQuery,
   useUnitToStockMutation,
+  useUpdateMfrSerialMutation,
   useScrapUnitMutation,
   useLazyLookupUnitQuery,
   useGetUnitStatusesQuery,

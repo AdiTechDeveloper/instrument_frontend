@@ -9,7 +9,7 @@ import { COLLECTABLE_FROM, receivableRows } from '../../lib/dispatch'
 import { useScanActionMutation } from '../../../features/dispatch/dispatchApi'
 
 // The customer brought / sent the machine to the office: scan the label = "Received at office" (collect + receive together).
-// Then the return check right here: back to stock or repair. For demo, emergency and standby.
+// Our machine goes straight back in stock (a faulty one is sent to a vendor from stock). For demo, emergency and standby.
 
 const norm = (s) => (s ?? '').trim().toUpperCase()
 
@@ -17,7 +17,6 @@ export default function ReceiveByScanModal({ movement, onClose }) {
   const inputRef = useRef(null)
   const [code, setCode] = useState('')
   const [camera, setCamera] = useState(false)
-  const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [scanAction, { isLoading }] = useScanActionMutation()
 
@@ -25,16 +24,11 @@ export default function ReceiveByScanModal({ movement, onClose }) {
   const rows = receivableRows(movement)
   const what = movement.type.label.toLowerCase()
 
-  const run = async (unit, action, to) => {
-    if (action === 'check' && to === 'under_repair' && !note.trim()) {
-      setError('Write what is wrong in the note first.')
-      return
-    }
+  const run = async (unit, action) => {
     setError('')
     try {
-      const res = await scanAction({ unitId: unit.id, action, to, note: note.trim() || undefined }).unwrap()
+      const res = await scanAction({ unitId: unit.id, action }).unwrap()
       toast.success(res.message)
-      if (action === 'check') setNote('')
     } catch (err) {
       const errors = err?.data?.errors
       setError(errors ? Object.values(errors)[0][0] : (err?.data?.message ?? 'Could not save.'))
@@ -53,7 +47,7 @@ export default function ReceiveByScanModal({ movement, onClose }) {
     const status = row.unit.status.value
     if (out.includes(status)) run(row.unit, 'receive')
     else if (status === 'pickup_in_transit') run(row.unit, 'returned')
-    else setError(`${row.unit.serial_no} is already received. Do its check below.`)
+    else setError(`${row.unit.serial_no} is already received.`)
     inputRef.current?.focus()
   }
 
@@ -62,7 +56,8 @@ export default function ReceiveByScanModal({ movement, onClose }) {
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
           The customer sent or brought the machine to the office? Scan its label (or type our serial / the maker&apos;s serial). It is
-          marked <b>received at office</b> at once, with no pickup or OTP. Then check it: back to stock, or needs repair.
+          marked <b>received at office</b> at once, with no pickup or OTP, and goes <b>back in stock</b>. A faulty machine: send it to a
+          vendor from stock (Vendor repairs).
         </p>
 
         <form
@@ -94,7 +89,7 @@ export default function ReceiveByScanModal({ movement, onClose }) {
 
         <div className="overflow-hidden rounded-lg border">
           {rows.length === 0 ? (
-            <p className="p-4 text-sm text-slate-500">Every machine of this {what} is back and checked.</p>
+            <p className="p-4 text-sm text-slate-500">Every machine of this {what} is back in stock.</p>
           ) : (
             <ul className="divide-y">
               {rows.map((i) => {
@@ -118,18 +113,6 @@ export default function ReceiveByScanModal({ movement, onClose }) {
                           Mark returned
                         </button>
                       )}
-                      {status === 'returned' && (
-                        <>
-                          {i.unit.ownership === 'own' && (
-                            <button type="button" disabled={isLoading} onClick={() => run(i.unit, 'check', 'in_stock')} className="btn btn-primary btn-sm">
-                              Check OK: back to stock
-                            </button>
-                          )}
-                          <button type="button" disabled={isLoading} onClick={() => run(i.unit, 'check', 'under_repair')} className="btn btn-secondary btn-sm">
-                            Needs repair
-                          </button>
-                        </>
-                      )}
                     </div>
                   </li>
                 )
@@ -137,17 +120,6 @@ export default function ReceiveByScanModal({ movement, onClose }) {
             </ul>
           )}
         </div>
-
-        {rows.some((i) => i.unit.status.value === 'returned') && (
-          <textarea
-            rows={2}
-            maxLength={2000}
-            value={note}
-            onChange={(e) => (setNote(e.target.value), setError(''))}
-            placeholder="Return check note (required for Needs repair: what is wrong?)"
-            className="input"
-          />
-        )}
 
         <p className="text-xs text-slate-500">
           Accessories that came with it are counted back in the box below (Count accessories back).
