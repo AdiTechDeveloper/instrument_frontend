@@ -8,6 +8,7 @@ import useDebounce from '../hooks/useDebounce'
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
 import { useGetSalesQuery } from '../../features/sales/salesApi'
 import Pagination from '../componenets/ui/Pagination'
+import BuybackSource from '../componenets/sales/BuybackSource'
 import { formatDate, money, openFile } from '../lib/download'
 import { DELIVERY_BADGE } from '../lib/sales'
 
@@ -82,7 +83,7 @@ export default function SalesPage({ kind = 'sales' }) {
         {kind === 'sales' && can('sales.create') && showPrices && (
           <Link to="/sales/new" className="btn btn-primary">New sale</Link>
         )}
-        {kind === 'buybacks' && can('sales.create') && can('repairs.update') && showPrices && (
+        {kind === 'buybacks' && can('sales.create') && showPrices && (
           <Link to="/buybacks/new" className="btn btn-primary">New buyback</Link>
         )}
       </div>
@@ -187,7 +188,7 @@ export default function SalesPage({ kind = 'sales' }) {
                           <div key={m.unit_id} className="mb-1 last:mb-0">
                             <Link to={`/units/${m.unit_id}`} className="link-action font-mono">{m.serial_no}</Link>
                             <div className="text-xs text-slate-500">
-                              {m.product} · <Link to={`/repairs/${m.repair_id}`} className="link-action">repair #{m.repair_id}</Link>
+                              {m.product} · <BuybackSource machine={m} />
                             </div>
                           </div>
                         ))}

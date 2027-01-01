@@ -119,6 +119,13 @@ export const inventoryApi = baseApi.injectEndpoints({
         'Standby', 'BatchStock', { type: 'Sale', id: 'LIST' }, 'Sale'],
     }),
 
+    // Buyback by direct exchange (no repair job): old machines here now or to collect at the hospital
+    createDirectBuyback: build.mutation({
+      query: (body) => ({ url: '/buybacks/direct', method: 'post', data: body }),
+      invalidatesTags: [UNITS, 'Unit', { type: 'Movement', id: 'ANY' }, { type: 'Dispatch', id: 'LIST' },
+        'BatchStock', { type: 'Sale', id: 'LIST' }, 'Sale'],
+    }),
+
     // A machine booked "to identify" reached the office: { unit_id } (found by serial) or { product_id, mfr_serial_no } (new)
     identifyRepairMachine: build.mutation({
       query: ({ id, itemId, ...body }) => ({ url: `/repairs/${id}/items/${itemId}/identify`, method: 'post', data: body }),
@@ -160,6 +167,7 @@ export const {
   useCreateRepairMutation,
   useCancelRepairMutation,
   useCreateBuybackMutation,
+  useCreateDirectBuybackMutation,
   useIdentifyRepairMachineMutation,
   useGetProductOptionsQuery,
   useGetDoctorOptionsQuery,

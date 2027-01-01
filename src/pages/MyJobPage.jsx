@@ -40,6 +40,8 @@ function OtpFlow({ d, confirmText }) {
   const hasNumbers = Boolean(d.otp_phone_1 || d.otp_phone_2)
   const [other, setOther] = useState(!hasNumbers)
   const [phone, setPhone] = useState('')
+  // Whose number it is: proof of whom the OTP went to
+  const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [generateOtp, otpState] = useGenerateOtpMutation()
   const [verifyOtp, verifyState] = useVerifyOtpMutation()
@@ -47,8 +49,9 @@ function OtpFlow({ d, confirmText }) {
 
   const send = async () => {
     if (other && !/^[6-9]\d{9}$/.test(phone)) return toast.error('Enter a 10-digit mobile number.')
+    if (other && !name.trim()) return toast.error('Enter the name of the person of this number.')
     try {
-      await generateOtp({ id: d.id, phone: other ? phone : undefined }).unwrap()
+      await generateOtp({ id: d.id, phone: other ? phone : undefined, name: other ? name.trim() : undefined }).unwrap()
       toast.success('OTP sent.')
     } catch (err) {
       toast.error(errorOf(err) ?? 'Could not send the OTP.')
@@ -90,7 +93,10 @@ function OtpFlow({ d, confirmText }) {
   return (
     <div className="space-y-3">
       {other && (
-        <input value={phone} onChange={(e) => setPhone(phoneDigits(e.target.value))} inputMode="numeric" placeholder="Customer mobile number" aria-label="Mobile for the OTP" className="input h-12 text-lg" />
+        <>
+          <input value={phone} onChange={(e) => setPhone(phoneDigits(e.target.value))} inputMode="numeric" placeholder="Customer mobile number" aria-label="Mobile for the OTP" className="input h-12 text-lg" />
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Name of the person (needed)" aria-label="Name of the person" className="input h-12 text-lg" />
+        </>
       )}
       <button type="button" onClick={send} disabled={otpState.isLoading} className={BIG}>
         {otpState.isLoading ? 'Sending...' : 'Send OTP to customer'}

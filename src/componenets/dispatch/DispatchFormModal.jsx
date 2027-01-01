@@ -23,7 +23,8 @@ function FieldError({ error }) {
 /**
  * New delivery or pickup. Pass movementId (for any movement) or unitId (pickup of a machine the customer has:
  * the backend creates the "return" movement itself).
- * In-house: a staff member must be assigned. Porter / courier / other (with its name): tracking ref + at least one proof photo.
+ * In-house: a staff member must be assigned. Porter / courier / other (with its name): tracking ref + a proof photo or a
+ * proof note (the note is needed only when no photo is added). Every OTP number needs the name of its person.
  */
 export default function DispatchFormModal(props) {
   const { movementId, unitId, direction, title, onClose } = props
@@ -72,6 +73,7 @@ function DispatchForm({
   const [name1, setName1] = useState(defaults.data?.otp_name_1 ?? '')
   const [name2, setName2] = useState(defaults.data?.otp_name_2 ?? '')
   const [proofs, setProofs] = useState([])
+  const [proofNote, setProofNote] = useState('')
   const [errors, setErrors] = useState({})
   useFocusFirstError(errors)
   // Pickup (partial return) or a repair job delivery (some machines back): choose when there are 2+ units
@@ -85,6 +87,16 @@ function DispatchForm({
   const standbyTrip = withStandby && standbyToDeliver.length > 0
   const [withFailed, setWithFailed] = useState(failedToPickup.length > 0)
   const failedTrip = withFailed && failedToPickup.length > 0
+  // What comes back in that trip: failed standby units, standby units a buyback replaces, or old machines of a direct exchange
+  const tripKind = failedToPickup.some((u) => u.failed) ? 'failed'
+    : failedToPickup.length && failedToPickup.every((u) => u.old_machine) ? 'old'
+      : failedToPickup.some((u) => u.old_machine) ? 'mixed' : 'standby'
+  const tripTitle = {
+    failed: 'Pick up the failed unit in the same trip',
+    old: "Collect the customer's old machine in the same trip",
+    mixed: 'Collect the old machine and the standby unit in the same trip',
+    standby: 'Pick up the standby unit in the same trip',
+  }[tripKind]
   // Delivery + a pickup at the same hospital in one trip. "Decide there" = every machine there is on the pickup.
   const [withPickup, setWithPickup] = useState(false)
   const pickupTrip = withPickup && pickupThere.length > 0
@@ -108,11 +120,15 @@ function DispatchForm({
     if (inHouse && !assignee) e.assigned_user_id = 'Assign a staff member.'
     if (channel === 'other' && !channelName.trim()) e.channel_name = 'Enter the name of the channel (for example the cargo or transport company).'
     if (!inHouse && !trackingRef.trim()) e.tracking_ref = 'Enter the booking / tracking reference.'
-    if (!inHouse && proofs.length === 0) e.proofs = 'Upload at least one proof photo (booking screenshot or receipt).'
+    if (!inHouse && proofs.length === 0 && !proofNote.trim()) e.proof_note = 'Add a proof photo, or write a note (for example the booking details or who took it).'
     if (withOtp) {
       const bad = 'Enter a 10-digit mobile number (starting with 6, 7, 8 or 9)'
       if (phone1 && !/^[6-9]\d{9}$/.test(phone1)) e.otp_phone_1 = bad
       if (phone2 && !/^[6-9]\d{9}$/.test(phone2)) e.otp_phone_2 = bad
+      // Proof of whom the OTP went to
+      const noName = 'Enter the name of the person of this number.'
+      if (phone1.trim() && !name1.trim()) e.otp_name_1 = noName
+      if (phone2.trim() && !name2.trim()) e.otp_name_2 = noName
     }
     if (withOtp && phone1.trim() && phone1.trim() === phone2.trim()) e.otp_phone_2 = 'The two OTP numbers must be different.'
     if (partial && stayUntil && stayUntil < todayIso()) e.stay_until = 'The new end date cannot be in the past.'
@@ -134,6 +150,7 @@ function DispatchForm({
     if (withOtp && phone1.trim() && name1.trim()) fd.append('otp_name_1', name1.trim())
     if (withOtp && phone2.trim() && name2.trim()) fd.append('otp_name_2', name2.trim())
     proofs.forEach((f) => fd.append('proofs[]', f))
+    if (!inHouse && proofNote.trim()) fd.append('proof_note', proofNote.trim())
     // Send only when some units are chosen; all chosen = full pickup
     if (choosable && chosen.length < pickupUnits.length) chosen.forEach((id) => fd.append('unit_ids[]', id))
     if (standbyTrip) fd.append('with_standby', '1')
@@ -145,7 +162,7 @@ function DispatchForm({
 
     try {
       const res = await createDispatch(fd).unwrap()
-      toast.success(direction === 'deliver' ? (pickupTrip ? 'Delivery and pickup scheduled (one trip, same person).' : failedTrip ? `Delivery and pickup of the ${failedToPickup.some((u) => u.failed) ? 'failed' : 'standby'} unit scheduled (one trip).` : 'Delivery created. Unit is out for delivery.') : standbyTrip ? 'Pickup and standby delivery scheduled (one trip).' : 'Pickup scheduled.')
+      toast.success(direction === 'deliver' ? (pickupTrip ? 'Delivery and pickup scheduled (one trip, same person).' : failedTrip ? `Delivery and pickup of the ${{ failed: 'failed unit', old: 'old machine', mixed: 'old machine and standby unit', standby: 'standby unit' }[tripKind]} scheduled (one trip).` : 'Delivery created. Unit is out for delivery.') : standbyTrip ? 'Pickup and standby delivery scheduled (one trip).' : 'Pickup scheduled.')
       onCreated?.(res.data)
       // The units that stay: new end date (the pickup is already saved even if this fails)
       if (partial && stayUntil && stayUntil !== currentEnd) {
@@ -299,10 +316,15 @@ function DispatchForm({
             <label className="flex items-start gap-2">
               <input type="checkbox" checked={withFailed} onChange={(e) => setWithFailed(e.target.checked)} className="mt-0.5" />
               <span>
-                <span className="font-medium">{failedToPickup.some((u) => u.failed) ? 'Pick up the failed unit in the same trip' : 'Pick up the standby unit in the same trip'}</span>
+                <span className="font-medium">{tripTitle}</span>
                 <span className="block text-xs text-slate-600">
-                  {failedToPickup.map((u) => `${u.serial_no} ${u.product ?? ''}`.trim()).join(', ')} · collected by scanning its label (no OTP);{' '}
-                  {failedToPickup.some((u) => u.failed) ? 'it goes to repair when it reaches the office.' : 'the new machine replaces it, so it comes back to the office.'}
+                  {failedToPickup.map((u) => `${u.serial_no} ${u.product ?? ''}`.trim()).join(', ')} · collected by scanning its label or typing its serial (no OTP);{' '}
+                  {{
+                    failed: 'it goes to repair when it reaches the office.',
+                    old: 'it becomes ours when it reaches the office (stock or check, as chosen in the buyback).',
+                    mixed: 'the old machine becomes ours when it reaches the office; the standby unit comes back to stock.',
+                    standby: 'the new machine replaces it, so it comes back to the office.',
+                  }[tripKind]}
                 </span>
               </span>
             </label>
@@ -393,7 +415,7 @@ function DispatchForm({
                 onChange={(e) => setName1(e.target.value)}
                 maxLength={60}
                 aria-label="Name for OTP phone 1"
-                placeholder="Name (e.g. OT nurse Priya)"
+                placeholder="Name (needed with the number)"
                 className={`input mt-2 ${errors.otp_name_1 ? 'input-error' : ''}`}
               />
               <FieldError error={errors.otp_name_1} />
@@ -413,7 +435,7 @@ function DispatchForm({
                 onChange={(e) => setName2(e.target.value)}
                 maxLength={60}
                 aria-label="Name for OTP phone 2"
-                placeholder="Name (e.g. Dr Shah)"
+                placeholder="Name (needed with the number)"
                 className={`input mt-2 ${errors.otp_name_2 ? 'input-error' : ''}`}
               />
               <FieldError error={errors.otp_name_2} />
@@ -424,7 +446,7 @@ function DispatchForm({
 
         <div>
           <label className="label mb-1.5 block">
-            Proof photos {inHouse ? '(optional)' : '(required: booking screenshot / receipt)'}
+            Proof photos {inHouse ? '(optional)' : '(booking screenshot / receipt; or write a note below)'}
           </label>
           <input
             type="file"
@@ -448,6 +470,24 @@ function DispatchForm({
           )}
           <FieldError error={errors.proofs} />
         </div>
+
+        {!inHouse && (
+          <div>
+            <label htmlFor="dispatch-proof-note" className="label mb-1.5 block">
+              Note {proofs.length > 0 ? '(optional)' : '(needed when there is no photo)'}
+            </label>
+            <textarea
+              id="dispatch-proof-note"
+              value={proofNote}
+              onChange={(e) => (setProofNote(e.target.value), setErrors((er) => ({ ...er, proof_note: undefined })))}
+              maxLength={1000}
+              rows={2}
+              placeholder="Booking details, who took the parcel, counter receipt no. ..."
+              className={`input ${errors.proof_note ? 'input-error' : ''}`}
+            />
+            <FieldError error={errors.proof_note} />
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 border-t pt-4">
           <button type="button" onClick={onClose} disabled={isLoading} className="btn btn-secondary">Cancel</button>
