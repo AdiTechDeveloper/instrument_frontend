@@ -2,22 +2,18 @@ import { useMemo, useState } from 'react'
 import useFocusFirstError from '../hooks/useFocusFirstError'
 import useAddNew, { useDraft } from '../hooks/useAddNew'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import usePermission from '../hooks/usePermission'
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
-import {
-  useGetBatchStocksQuery,
-  useGetDoctorOptionsQuery,
-  useGetProductOptionsQuery,
-} from '../../features/inventory/inventoryApi'
+import { useGetDoctorOptionsQuery, useGetProductOptionsQuery } from '../../features/inventory/inventoryApi'
 import { useCreateSaleMutation } from '../../features/sales/salesApi'
 import { useCreateBuybackMutation, useCreateDirectBuybackMutation } from '../../features/inventory/inventoryApi'
 import DirectOldMachines from '../componenets/sales/DirectOldMachines'
 import { newOldMachine, oldMachineErrors, oldMachinesBody } from '../lib/buyback'
-import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
-import PackScanInput, { PackCodes } from '../componenets/inventory/PackScanInput'
+import { PackCodes } from '../componenets/inventory/PackScanInput'
+import SaleItemAdder from '../componenets/sales/SaleItemAdder'
 import { addScannedPack, removeScannedPack } from '../lib/accessories'
 import { money } from '../lib/download'
 import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../lib/price'
@@ -84,8 +80,19 @@ export function SaleForm({ buyback = null }) {
   const [invoiceDate, setInvoiceDate] = useState(draft?.invoiceDate ?? today())
   const [leadDays, setLeadDays] = useReminderLead(draft?.leadDays ?? null)
   const [notes, setNotes] = useState(draft?.notes ?? '')
-  const [units, setUnits] = useState(draft?.units ?? []) // { unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
-  const [accessories, setAccessories] = useState(draft?.accessories ?? []) // { key, product_id, qty, unit_price, pack_codes? }
+  // One list of everything sold, in the order added:
+  // machine   { key, kind: 'machine', unit, unit_price, warranty_choice, warranty_custom, amc_choice, amc_months (custom), amc_services, amc_visit_dates (null = spread evenly) }
+  // accessory { key, kind: 'accessory', product_id, qty, unit_price, pack_codes?, on_hand? (packs in stock when it was picked) }
+  // (A draft saved before the single list had units and accessories apart.)
+  const [items, setItems] = useState(() =>
+    draft?.items ?? [
+      ...(draft?.units ?? []).map((u) => ({ key: crypto.randomUUID(), ...u, kind: 'machine' })),
+      ...(draft?.accessories ?? []).map((a) => ({ key: crypto.randomUUID(), ...a, kind: 'accessory' })),
+    ]
+  )
+  // The API still takes machines (units) and accessories apart; errors are named by the place in each (units.0, accessories.0)
+  const units = items.filter((l) => l.kind === 'machine')
+  const accessories = items.filter((l) => l.kind === 'accessory')
   const [errors, setErrors] = useState({})
   const { newOption, onSelect } = useAddNew(draftKey, () => ({
     hospitalId,
@@ -93,8 +100,7 @@ export function SaleForm({ buyback = null }) {
     invoiceDate,
     leadDays,
     notes,
-    units,
-    accessories,
+    items,
     oldMachines,
     directMachines,
   }))
@@ -103,7 +109,6 @@ export function SaleForm({ buyback = null }) {
   const { data: hospitals } = useGetHospitalOptionsQuery()
   const { data: doctors } = useGetDoctorOptionsQuery({ hospital_id: hospitalId }, { skip: !hospitalId })
   const { data: productData } = useGetProductOptionsQuery({ is_active: true })
-  const { data: stockData } = useGetBatchStocksQuery({ per_page: 100 })
   const [createSale, { isLoading: creating }] = useCreateSaleMutation()
   const [createBuyback, { isLoading: buyingBack }] = useCreateBuybackMutation()
   const [createDirectBuyback, { isLoading: exchanging }] = useCreateDirectBuybackMutation()
@@ -112,19 +117,17 @@ export function SaleForm({ buyback = null }) {
   const activeHospitals = (hospitals?.data ?? []).filter((h) => !h.label.endsWith('(inactive)'))
 
   const products = useMemo(() => Object.fromEntries((productData?.data ?? []).map((p) => [String(p.value), p])), [productData])
-  const stock = useMemo(
-    () => (stockData?.data ?? []).filter((s) => s.product.is_active).map((s) => ({ ...s, id: String(s.product.id) })),
-    [stockData]
-  )
 
   // ---- lines
   const addUnit = (unit) => {
     // Product default (0 = No warranty)
     const months = products[String(unit.product?.id)]?.default_warranty_months ?? 12
     const preset = months === 0 || WARRANTY_CHOICES.includes(months)
-    setUnits((list) => [
+    setItems((list) => [
       ...list,
       {
+        key: crypto.randomUUID(),
+        kind: 'machine',
         unit,
         unit_price: '',
         warranty_choice: preset ? String(months) : 'custom',
@@ -137,8 +140,26 @@ export function SaleForm({ buyback = null }) {
     ])
     setErrors({})
   }
-  const patchUnit = (i, patch) => setUnits((list) => list.map((l, j) => (j === i ? { ...l, ...patch } : l)))
-  const patchAcc = (i, patch) => setAccessories((list) => list.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  // An accessory picked from the list ({ product, qty_on_hand }): a new line, or one more on its line
+  const addAccessory = (row) => {
+    const id = String(row.product.id)
+    const onHand = row.qty_on_hand
+    const same = (l) => l.kind === 'accessory' && String(l.product_id) === id
+    setItems((list) =>
+      list.some(same)
+        ? list.map((l) => (same(l) ? { ...l, on_hand: onHand, qty: String((Number(l.qty) || 0) + 1) } : l))
+        : [...list, { key: crypto.randomUUID(), kind: 'accessory', product_id: id, qty: '1', unit_price: '', on_hand: onHand }]
+    )
+    setErrors({})
+  }
+  const patchItem = (key, patch) => setItems((list) => list.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+  const removeItem = (key) => setItems((list) => list.filter((l) => l.key !== key))
+  // The accessory lines replaced by next (from the pack helpers), the machines staying where they are
+  const withAccessories = (list, next) => {
+    let k = 0
+    const kept = list.flatMap((l) => (l.kind !== 'accessory' ? [l] : k < next.length ? [next[k++]] : []))
+    return [...kept, ...next.slice(k)]
+  }
   const warrantyOf = (l) => Number(l.warranty_choice === 'custom' ? l.warranty_custom : l.warranty_choice)
 
   // ---- totals (preview; the server makes the final GST split, CGST/SGST or IGST, from the hospital's state)
@@ -159,7 +180,7 @@ export function SaleForm({ buyback = null }) {
     else if (invoiceDate > today()) e.invoice_date = 'Sale date cannot be in the future'
     const leadError = reminderLeadError(leadDays)
     if (leadError) e.reminder_lead_days = leadError
-    if (units.length === 0 && accessories.length === 0) e.lines = 'Add at least one unit or accessory'
+    if (items.length === 0) e.lines = 'Add at least one machine or accessory'
     units.forEach((l, i) => {
       if (!isOptionalMoney(l.unit_price)) e[`units.${i}.unit_price`] = OPTIONAL_PRICE_ERROR
       const w = warrantyOf(l)
@@ -181,9 +202,9 @@ export function SaleForm({ buyback = null }) {
       else if (seen.has(a.product_id)) e[`accessories.${i}.product_id`] = 'This accessory is added twice'
       seen.add(a.product_id)
       const q = Number(a.qty)
-      const onHand = stock.find((s) => s.id === a.product_id)?.qty_on_hand ?? 0
       if (!Number.isInteger(q) || q < 1) e[`accessories.${i}.qty`] = 'Enter 1 or more'
-      else if (a.product_id && q > onHand) e[`accessories.${i}.qty`] = `Only ${onHand} in stock`
+      // Packs on hand when it was picked from the list (a scanned pack's line is checked by the server)
+      else if (a.on_hand != null && q > a.on_hand) e[`accessories.${i}.qty`] = `Only ${a.on_hand} in stock`
       else if (q < (a.pack_codes?.length ?? 0)) e[`accessories.${i}.qty`] = `${a.pack_codes.length} packs are scanned: qty must be at least ${a.pack_codes.length}`
       if (!isOptionalMoney(a.unit_price)) e[`accessories.${i}.unit_price`] = OPTIONAL_PRICE_ERROR
     })
@@ -353,174 +374,161 @@ export function SaleForm({ buyback = null }) {
           </div>
         </div>
 
-        {/* ---- Units */}
+        {/* ---- Items: machines and accessories in one list */}
         <div className="card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
-            <h2 className="font-semibold">Machines ({units.length})</h2>
-            <span className="text-xs text-slate-500">Only our own units that are in stock. Saving reserves them until delivery.</span>
+            <h2 className="font-semibold">Items ({items.length})</h2>
+            <span className="text-xs text-slate-500">
+              Machines: our own units in stock, reserved until delivery. Accessories: taken out of stock when the sale is saved.
+            </span>
           </div>
 
-          {units.length > 0 && (
+          {items.length > 0 && (
             <div className="divide-y">
-              {units.map((l, i) => (
-                <div key={l.unit.id} className="grid gap-3 p-5 md:grid-cols-12">
-                  <div className="md:col-span-3">
-                    <div className="font-mono text-sm font-medium">{l.unit.serial_no}</div>
-                    <div className="text-sm text-slate-600">{l.unit.product?.name}</div>
-                    <div className="text-xs text-slate-500">Mfr serial {l.unit.mfr_serial_no ?? '-'} · GST {gstOf(l.unit.product?.id)}%</div>
-                    <Err msg={errors[`units.${i}.unit_id`]} />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="label mb-1.5 block">Price (₹, before GST)</label>
-                    <input
-                      inputMode="decimal"
-                      placeholder="Not known yet"
-                      value={l.unit_price}
-                      onChange={(e) => patchUnit(i, { unit_price: PRICE_FILTER.fn(e.target.value) })}
-                      className={`input ${errors[`units.${i}.unit_price`] ? 'input-error' : ''}`}
-                    />
-                    <Err msg={errors[`units.${i}.unit_price`]} />
-                  </div>
-                  <div className="md:col-span-3">
-                    <label className="label mb-1.5 block">Warranty</label>
-                    <div className="flex gap-2">
-                      <SearchSelect value={l.warranty_choice} onChange={(e) => patchUnit(i, { warranty_choice: e.target.value })} className="input">
-                        <option value="0">No warranty</option>
-                        {WARRANTY_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
-                        <option value="custom">Custom</option>
-                      </SearchSelect>
-                      {l.warranty_choice === 'custom' && (
+              {items.map((l) => {
+                if (l.kind === 'accessory') {
+                  const i = accessories.indexOf(l)
+                  const onHand = l.on_hand
+                  return (
+                    <div key={l.key} className="grid gap-3 p-5 md:grid-cols-12">
+                      <div className="md:col-span-5">
+                        <span className="badge mb-1 bg-emerald-50 text-emerald-800">Accessory</span>
+                        <div className="text-sm font-medium">{products[String(l.product_id)]?.label ?? `Accessory #${l.product_id}`}</div>
+                        <div className="text-xs text-slate-500">
+                          {products[String(l.product_id)]?.manufacturer ?? ''}{onHand != null ? ` · ${onHand} in stock` : ''} · GST {gstOf(l.product_id)}%
+                        </div>
+                        <Err msg={errors[`accessories.${i}.product_id`]} />
+                        <PackCodes codes={l.pack_codes} onRemove={(c) => setItems((list) => withAccessories(list, removeScannedPack(list.filter((x) => x.kind === 'accessory'), i, c)))} />
+                        <Err msg={errors[`accessories.${i}.pack_codes`]} />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="label mb-1.5 block">Qty (packs) {onHand !== undefined && <span className="text-slate-400">/ {onHand}</span>}</label>
+                        <input inputMode="numeric" value={l.qty} onChange={(e) => patchItem(l.key, { qty: e.target.value.replace(/\D/g, '').slice(0, 6) })} className={`input ${errors[`accessories.${i}.qty`] ? 'input-error' : ''}`} />
+                        <Err msg={errors[`accessories.${i}.qty`]} />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="label mb-1.5 block">Price per pack (₹)</label>
+                        <input inputMode="decimal" placeholder="Not known yet" value={l.unit_price} onChange={(e) => patchItem(l.key, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${errors[`accessories.${i}.unit_price`] ? 'input-error' : ''}`} />
+                        <Err msg={errors[`accessories.${i}.unit_price`]} />
+                      </div>
+                      <div className="flex items-end justify-between gap-2 md:col-span-3">
+                        <div className="pb-2 text-sm text-slate-600">{money((Number(l.qty) || 0) * (Number(l.unit_price) || 0))}</div>
+                        <button type="button" onClick={() => removeItem(l.key)} className="btn btn-secondary btn-sm" aria-label="Remove accessory">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
+
+                const i = units.indexOf(l)
+                return (
+                  <div key={l.key} className="grid gap-3 p-5 md:grid-cols-12">
+                    <div className="md:col-span-3">
+                      <span className="badge mb-1 bg-sky-50 text-sky-800">Machine</span>
+                      <div className="font-mono text-sm font-medium">{l.unit.serial_no}</div>
+                      <div className="text-sm text-slate-600">{l.unit.product?.name}</div>
+                      <div className="text-xs text-slate-500">Mfr serial {l.unit.mfr_serial_no ?? '-'} · GST {gstOf(l.unit.product?.id)}%</div>
+                      <Err msg={errors[`units.${i}.unit_id`]} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="label mb-1.5 block">Price (₹, before GST)</label>
+                      <input
+                        inputMode="decimal"
+                        placeholder="Not known yet"
+                        value={l.unit_price}
+                        onChange={(e) => patchItem(l.key, { unit_price: PRICE_FILTER.fn(e.target.value) })}
+                        className={`input ${errors[`units.${i}.unit_price`] ? 'input-error' : ''}`}
+                      />
+                      <Err msg={errors[`units.${i}.unit_price`]} />
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="label mb-1.5 block">Warranty</label>
+                      <div className="flex gap-2">
+                        <SearchSelect value={l.warranty_choice} onChange={(e) => patchItem(l.key, { warranty_choice: e.target.value })} className="input">
+                          <option value="0">No warranty</option>
+                          {WARRANTY_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
+                          <option value="custom">Custom</option>
+                        </SearchSelect>
+                        {l.warranty_choice === 'custom' && (
+                          <input
+                            inputMode="numeric"
+                            placeholder="Months"
+                            value={l.warranty_custom}
+                            onChange={(e) => patchItem(l.key, { warranty_custom: e.target.value.replace(/\D/g, '').slice(0, 3) })}
+                            className="input w-24"
+                          />
+                        )}
+                      </div>
+                      <Err msg={errors[`units.${i}.warranty_months`]} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="label mb-1.5 block">AMC</label>
+                      <div className="flex gap-2">
+                        <SearchSelect value={l.amc_choice} onChange={(e) => patchItem(l.key, { amc_choice: e.target.value, amc_visit_dates: null, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
+                          <option value="">No AMC</option>
+                          {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
+                          <option value="custom">Custom</option>
+                        </SearchSelect>
+                        {l.amc_choice === 'custom' && (
+                          <input inputMode="numeric" placeholder="Months" value={l.amc_months} onChange={(e) => patchItem(l.key, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3), amc_visit_dates: null })} className="input w-20" />
+                        )}
+                      </div>
+                      <Err msg={errors[`units.${i}.amc_months`]} />
+                    </div>
+                    <div className="flex items-start gap-2 md:col-span-2">
+                      <div className="flex-1">
+                        <label className="label mb-1.5 block">AMC services (no. of visits)</label>
                         <input
                           inputMode="numeric"
-                          placeholder="Months"
-                          value={l.warranty_custom}
-                          onChange={(e) => patchUnit(i, { warranty_custom: e.target.value.replace(/\D/g, '').slice(0, 3) })}
-                          className="input w-24"
+                          disabled={!l.amc_choice}
+                          placeholder={l.amc_choice ? 'e.g. 2' : 'Choose AMC'}
+                          value={l.amc_services}
+                          onChange={(e) => patchItem(l.key, { amc_services: e.target.value.replace(/\D/g, '').slice(0, 2), amc_visit_dates: null })}
+                          className={`input ${errors[`units.${i}.amc_services`] ? 'input-error' : ''}`}
                         />
-                      )}
+                        <Err msg={errors[`units.${i}.amc_services`]} />
+                      </div>
+                      <button type="button" onClick={() => removeItem(l.key)} className="btn btn-secondary btn-sm mt-7" aria-label="Remove machine">
+                        <Trash2 size={14} />
+                      </button>
                     </div>
-                    <Err msg={errors[`units.${i}.warranty_months`]} />
+                    {amcMonthsOf(l) > 0 && invoiceDate && (
+                      <div className="md:col-span-12">
+                        <p className="mb-2 text-xs text-slate-500">
+                          The AMC runs alongside the warranty, from the sale date.
+                        </p>
+                        <VisitDatesInput
+                          from={invoiceDate}
+                          to={periodEnd(invoiceDate, amcMonthsOf(l))}
+                          count={Number(l.amc_services || 0)}
+                          value={l.amc_visit_dates}
+                          onChange={(d) => patchItem(l.key, { amc_visit_dates: d })}
+                          error={errors[`units.${i}.amc_visit_dates`]}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <div className="md:col-span-2">
-                    <label className="label mb-1.5 block">AMC</label>
-                    <div className="flex gap-2">
-                      <SearchSelect value={l.amc_choice} onChange={(e) => patchUnit(i, { amc_choice: e.target.value, amc_visit_dates: null, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
-                        <option value="">No AMC</option>
-                        {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
-                        <option value="custom">Custom</option>
-                      </SearchSelect>
-                      {l.amc_choice === 'custom' && (
-                        <input inputMode="numeric" placeholder="Months" value={l.amc_months} onChange={(e) => patchUnit(i, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3), amc_visit_dates: null })} className="input w-20" />
-                      )}
-                    </div>
-                    <Err msg={errors[`units.${i}.amc_months`]} />
-                  </div>
-                  <div className="flex items-start gap-2 md:col-span-2">
-                    <div className="flex-1">
-                      <label className="label mb-1.5 block">AMC services (no. of visits)</label>
-                      <input
-                        inputMode="numeric"
-                        disabled={!l.amc_choice}
-                        placeholder={l.amc_choice ? 'e.g. 2' : 'Choose AMC'}
-                        value={l.amc_services}
-                        onChange={(e) => patchUnit(i, { amc_services: e.target.value.replace(/\D/g, '').slice(0, 2), amc_visit_dates: null })}
-                        className={`input ${errors[`units.${i}.amc_services`] ? 'input-error' : ''}`}
-                      />
-                      <Err msg={errors[`units.${i}.amc_services`]} />
-                    </div>
-                    <button type="button" onClick={() => setUnits((list) => list.filter((_, j) => j !== i))} className="btn btn-secondary btn-sm mt-7" aria-label="Remove unit">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  {amcMonthsOf(l) > 0 && invoiceDate && (
-                    <div className="md:col-span-12">
-                      <p className="mb-2 text-xs text-slate-500">
-                        The AMC runs alongside the warranty, from the sale date.
-                      </p>
-                      <VisitDatesInput
-                        from={invoiceDate}
-                        to={periodEnd(invoiceDate, amcMonthsOf(l))}
-                        count={Number(l.amc_services || 0)}
-                        value={l.amc_visit_dates}
-                        onChange={(d) => patchUnit(i, { amc_visit_dates: d })}
-                        error={errors[`units.${i}.amc_visit_dates`]}
-                      />
-                    </div>
-                  )}
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
-          <InStockUnitPicker selectedIds={units.map((u) => u.unit.id)} onAdd={addUnit} disabled={units.length >= 100} />
-        </div>
-
-        {/* ---- Accessories */}
-        <div className="card">
-          <div className="flex items-center justify-between border-b px-5 py-3">
-            <h2 className="font-semibold">Accessories ({accessories.length})</h2>
-            <span className="text-xs text-slate-500">Taken out of stock when the sale is saved.</span>
-          </div>
-          <div className="border-b px-5 py-3">
-            <PackScanInput
-              hint="Optional: scan the packs you sell. Without a scan the oldest packs in stock go."
-              onPack={(pack) => {
-                const next = addScannedPack(accessories, pack, { unit_price: '' })
-                if (typeof next === 'string') return next
-                if (next.length > 50) return 'At most 50 accessories.'
-                setAccessories(next)
-              }}
-            />
-          </div>
-          <div className="divide-y">
-            {accessories.map((a, i) => {
-              const onHand = stock.find((s) => s.id === a.product_id)?.qty_on_hand
-              return (
-                <div key={a.key} className="grid gap-3 p-5 md:grid-cols-12">
-                  <div className="md:col-span-5">
-                    <label className="label mb-1.5 block">Accessory</label>
-                    <SearchSelect value={a.product_id} onChange={(e) => patchAcc(i, { product_id: e.target.value, pack_codes: [] })} className={`input ${errors[`accessories.${i}.product_id`] ? 'input-error' : ''}`}>
-                      <option value="">Select accessory</option>
-                      {stock.map((s) => (
-                        <option key={s.id} value={s.id} disabled={s.qty_on_hand < 1}>
-                          {s.product.name} — {s.qty_on_hand} in stock
-                        </option>
-                      ))}
-                    </SearchSelect>
-                    <Err msg={errors[`accessories.${i}.product_id`]} />
-                    <PackCodes codes={a.pack_codes} onRemove={(c) => setAccessories((list) => removeScannedPack(list, i, c))} />
-                    <Err msg={errors[`accessories.${i}.pack_codes`]} />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="label mb-1.5 block">Qty {onHand !== undefined && <span className="text-slate-400">/ {onHand}</span>}</label>
-                    <input inputMode="numeric" value={a.qty} onChange={(e) => patchAcc(i, { qty: e.target.value.replace(/\D/g, '').slice(0, 6) })} className={`input ${errors[`accessories.${i}.qty`] ? 'input-error' : ''}`} />
-                    <Err msg={errors[`accessories.${i}.qty`]} />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="label mb-1.5 block">Unit price (₹)</label>
-                    <input inputMode="decimal" placeholder="Not known yet" value={a.unit_price} onChange={(e) => patchAcc(i, { unit_price: PRICE_FILTER.fn(e.target.value) })} className={`input ${errors[`accessories.${i}.unit_price`] ? 'input-error' : ''}`} />
-                    <Err msg={errors[`accessories.${i}.unit_price`]} />
-                  </div>
-                  <div className="flex items-end justify-between gap-2 md:col-span-3">
-                    <div className="pb-2 text-sm text-slate-600">{money((Number(a.qty) || 0) * (Number(a.unit_price) || 0))}</div>
-                    <button type="button" onClick={() => setAccessories((list) => list.filter((_, j) => j !== i))} className="btn btn-secondary btn-sm" aria-label="Remove accessory">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          <div className="border-t px-5 py-3">
-            <button
-              type="button"
-              onClick={() => setAccessories((list) => [...list, { key: crypto.randomUUID(), product_id: '', qty: '1', unit_price: '' }])}
-              disabled={accessories.length >= 50 || stock.length === 0}
-              className="btn btn-secondary btn-sm"
-            >
-              <Plus size={14} /> Add accessory
-            </button>
-          </div>
+          <SaleItemAdder
+            selectedUnitIds={units.map((u) => u.unit.id)}
+            onAddUnit={addUnit}
+            onAddAccessory={addAccessory}
+            onPack={(pack, current) => {
+              const next = addScannedPack(current.filter((l) => l.kind === 'accessory'), pack, { kind: 'accessory', unit_price: '' })
+              if (typeof next === 'string') return next
+              if (next.length > 50) return 'At most 50 accessories.'
+              setItems((list) => withAccessories(list, next))
+              setErrors({})
+            }}
+            items={items}
+            unitsFull={units.length >= 100}
+            accessoriesFull={accessories.length >= 50}
+          />
         </div>
 
         <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
