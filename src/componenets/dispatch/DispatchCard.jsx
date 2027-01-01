@@ -130,6 +130,11 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
         return
       }
     }
+    if (useOther && !otherName.trim()) {
+      setPhoneError('Enter the name of the person of this number.')
+      document.getElementById(`otp-name-${d.id}`)?.focus()
+      return
+    }
     setPhoneError('')
     const err = await run(() => generateOtp({ id: d.id, phone, name: useOther ? otherName.trim() : undefined }).unwrap(), 'OTP sent.')
     if (err && useOther) setPhoneError(err)
@@ -337,11 +342,12 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
                     className={`input max-w-xs ${phoneError ? 'input-error' : ''}`}
                   />
                   <input
+                    id={`otp-name-${d.id}`}
                     value={otherName}
-                    onChange={(e) => setOtherName(e.target.value)}
+                    onChange={(e) => (setOtherName(e.target.value), setPhoneError(''))}
                     maxLength={60}
                     aria-label="Name of the person"
-                    placeholder="Name of the person (optional)"
+                    placeholder="Name of the person (needed)"
                     className="input mt-2 max-w-xs"
                   />
                   {phoneError && <p className="mt-1 text-xs text-red-600">{phoneError}</p>}
@@ -428,10 +434,16 @@ export default function DispatchCard({ dispatch: d, mobile = false, showMovement
       )}
       {d.status === 'cancelled' && d.cancel_reason && <div className="text-xs text-slate-500">Reason: {d.cancel_reason}</div>}
 
-      {d.proofs?.length > 0 && (
+      {d.proof_note && (
+        <div className="whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <span className="font-medium">Note:</span> {d.proof_note}
+        </div>
+      )}
+
+      {(d.proofs?.length > 0 || d.proof_note) && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            {d.proofs.map((p) => (
+            {(d.proofs ?? []).map((p) => (
               <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border">
                 <img src={p.url} alt="Proof" className="h-full w-full object-cover" loading="lazy" />
               </a>

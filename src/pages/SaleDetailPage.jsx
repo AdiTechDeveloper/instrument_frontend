@@ -12,6 +12,7 @@ import WarrantyInfo from '../componenets/inventory/WarrantyInfo'
 import Modal from '../componenets/ui/Modal'
 import PhonePicker from '../componenets/ui/PhonePicker'
 import LinePricesModal from '../componenets/sales/LinePricesModal'
+import BuybackSource from '../componenets/sales/BuybackSource'
 import usePhonePicker, { customerContacts } from '../hooks/usePhonePicker'
 import { toastWhatsApp } from '../lib/whatsapp'
 import { formatDate, money, openFile } from '../lib/download'
@@ -274,10 +275,13 @@ export default function SaleDetailPage() {
               <span key={m.unit_id}>
                 {i > 0 && ', '}
                 <Link to={`/units/${m.unit_id}`} className="link-action">{m.product ?? 'machine'} {m.serial_no}</Link>
-                {' '}(<Link to={`/repairs/${m.repair_id}`} className="link-action">repair #{m.repair_id}</Link>)
+                {' '}(<BuybackSource machine={m} />)
               </span>
             ))}
-            ; {s.buyback.length > 1 ? 'they are' : 'it is'} ours now. Their value can be taken off when the sale bill is made.
+            {s.buyback.some((m) => m.to_collect)
+              ? '. A machine "to collect" is still at the hospital: pick it up (also in the same trip as the delivery); it becomes ours when it reaches the office. '
+              : `; ${s.buyback.length > 1 ? 'they are' : 'it is'} ours now. `}
+            Their value can be taken off when the sale bill is made.
           </span>
         </div>
       )}

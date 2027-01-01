@@ -17,6 +17,8 @@ const idList = (text) => (text ?? '').split(',').map(Number).filter(Boolean)
  *    filter buyback=1), one hospital, from one or more jobs.
  * 2. The sale form for the new machine(s) (SaleForm in buyback mode), with where each old machine goes now.
  * The repair page links here with its hospital and machine(s) already ticked.
+ * ?mode=direct: a direct exchange (no repair job): the sale form with the old machine(s) entered there. Without
+ * repairs.update this is the only way.
  */
 export default function BuybackNewPage() {
   const { can } = usePermission()
@@ -24,6 +26,8 @@ export default function BuybackNewPage() {
   const hospitalId = params.get('hospital') ?? ''
   const items = idList(params.get('items'))
   const step = params.get('step') === 'form' && items.length > 0 ? 'form' : 'pick'
+  const fromRepairs = can('repairs.update')
+  const direct = params.get('mode') === 'direct' || !fromRepairs
   const [search, setSearch] = useState('')
   const term = useDeferredValue(search.trim())
 
@@ -37,7 +41,7 @@ export default function BuybackNewPage() {
     hospital_id: hospitalId || undefined,
     search: step === 'pick' ? term || undefined : undefined,
     per_page: 100,
-  })
+  }, { skip: direct })
   const jobs = data?.data ?? []
   const machinesOf = (r) => (r.machines ?? []).filter((m) => m.can_buyback).map((m) => ({ ...m, repair_id: r.id, repair: r }))
   const all = jobs.flatMap(machinesOf)
@@ -50,6 +54,10 @@ export default function BuybackNewPage() {
         <Link to="/buybacks" className="mt-4 btn btn-secondary">Back to buybacks</Link>
       </div>
     )
+  }
+
+  if (direct) {
+    return <SaleForm buyback={{ direct: true, backTo: fromRepairs ? '/buybacks/new' : '/buybacks' }} />
   }
 
   if (step === 'form') {
@@ -98,6 +106,14 @@ export default function BuybackNewPage() {
           </p>
         </div>
         <Link to="/buybacks" className="btn btn-secondary">All buybacks</Link>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+        <span>
+          <span className="font-medium">No repair job?</span> The customer gives the old machine straight for a new one (brought to the
+          office, or collected with the delivery).
+        </span>
+        <Link to="/buybacks/new?mode=direct" className="btn btn-secondary btn-sm"><Repeat size={14} /> Direct exchange</Link>
       </div>
 
       <div className="card">

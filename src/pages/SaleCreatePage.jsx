@@ -13,7 +13,9 @@ import {
   useGetProductOptionsQuery,
 } from '../../features/inventory/inventoryApi'
 import { useCreateSaleMutation } from '../../features/sales/salesApi'
-import { useCreateBuybackMutation } from '../../features/inventory/inventoryApi'
+import { useCreateBuybackMutation, useCreateDirectBuybackMutation } from '../../features/inventory/inventoryApi'
+import DirectOldMachines from '../componenets/sales/DirectOldMachines'
+import { newOldMachine, oldMachineErrors, oldMachinesBody } from '../lib/buyback'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 import PackScanInput, { PackCodes } from '../componenets/inventory/PackScanInput'
 import { addScannedPack, removeScannedPack } from '../lib/accessories'
@@ -57,14 +59,19 @@ export default function SaleCreatePage() {
  * The sale form. buyback: { hospital, doctorId, machines: [{ item_id, repair_id, serial_no, product, status }], backTo }
  * = the sale of new machine(s) to a hospital that gives back its old machine(s) from open repair jobs: the hospital is
  * fixed, and each old machine goes to a repair check or to stock. Saved with POST /buybacks instead of POST /sales.
+ * buyback: { direct: true, backTo } = a direct exchange (no repair job): any hospital, the old machines are entered
+ * here (DirectOldMachines). Saved with POST /buybacks/direct.
  */
 export function SaleForm({ buyback = null }) {
   const navigate = useNavigate()
-  const draftKey = buyback ? `buyback-${buyback.hospital.id}-${buyback.machines.map((m) => m.item_id).join('-')}` : 'sale-create'
+  const direct = Boolean(buyback?.direct)
+  // A buyback from repair jobs has its hospital fixed; a direct exchange chooses it as a sale does
+  const fixedHospital = buyback && !direct ? buyback.hospital : null
+  const draftKey = direct ? 'buyback-direct' : buyback ? `buyback-${buyback.hospital.id}-${buyback.machines.map((m) => m.item_id).join('-')}` : 'sale-create'
 
   // "+ Add new" hospital / doctor: the form is saved and comes back as it was, with the new one chosen
   const { draft, picked } = useDraft(draftKey)
-  const [hospitalId, setHospitalId] = useState(buyback ? String(buyback.hospital.id) : (draft?.hospitalId ?? ''))
+  const [hospitalId, setHospitalId] = useState(fixedHospital ? String(fixedHospital.id) : (draft?.hospitalId ?? ''))
   // A new hospital has no doctor chosen yet
   const [doctorId, setDoctorId] = useState(
     picked?.field === 'hospitalId' ? '' : (draft?.doctorId ?? (buyback?.doctorId ? String(buyback.doctorId) : ''))
@@ -72,6 +79,8 @@ export function SaleForm({ buyback = null }) {
   // Buyback: where each old machine goes now, by its repair line (repair = a check first, default; stock = it works)
   const [oldMachines, setOldMachines] = useState(draft?.oldMachines ?? {})
   const oldTo = (m) => oldMachines[m.item_id] ?? 'repair'
+  // Direct exchange: the customer's old machines, entered here
+  const [directMachines, setDirectMachines] = useState(draft?.directMachines ?? [newOldMachine()])
   const [invoiceDate, setInvoiceDate] = useState(draft?.invoiceDate ?? today())
   const [leadDays, setLeadDays] = useReminderLead(draft?.leadDays ?? null)
   const [notes, setNotes] = useState(draft?.notes ?? '')
@@ -87,6 +96,7 @@ export function SaleForm({ buyback = null }) {
     units,
     accessories,
     oldMachines,
+    directMachines,
   }))
   useFocusFirstError(errors)
 
@@ -96,7 +106,8 @@ export function SaleForm({ buyback = null }) {
   const { data: stockData } = useGetBatchStocksQuery({ per_page: 100 })
   const [createSale, { isLoading: creating }] = useCreateSaleMutation()
   const [createBuyback, { isLoading: buyingBack }] = useCreateBuybackMutation()
-  const isLoading = creating || buyingBack
+  const [createDirectBuyback, { isLoading: exchanging }] = useCreateDirectBuybackMutation()
+  const isLoading = creating || buyingBack || exchanging
 
   const activeHospitals = (hospitals?.data ?? []).filter((h) => !h.label.endsWith('(inactive)'))
 
@@ -176,6 +187,7 @@ export function SaleForm({ buyback = null }) {
       else if (q < (a.pack_codes?.length ?? 0)) e[`accessories.${i}.qty`] = `${a.pack_codes.length} packs are scanned: qty must be at least ${a.pack_codes.length}`
       if (!isOptionalMoney(a.unit_price)) e[`accessories.${i}.unit_price`] = OPTIONAL_PRICE_ERROR
     })
+    if (direct) Object.assign(e, oldMachineErrors(directMachines, hospitalId))
     return e
   }
 
@@ -209,11 +221,16 @@ export function SaleForm({ buyback = null }) {
     }
 
     try {
-      const res = buyback
-        ? await createBuyback({ ...body, machines: buyback.machines.map((m) => ({ repair_item_id: m.item_id, old_machine: oldTo(m) })) }).unwrap()
-        : await createSale(body).unwrap()
+      const res = direct
+        ? await createDirectBuyback({ ...body, machines: oldMachinesBody(directMachines) }).unwrap()
+        : buyback
+          ? await createBuyback({ ...body, machines: buyback.machines.map((m) => ({ repair_item_id: m.item_id, old_machine: oldTo(m) })) }).unwrap()
+          : await createSale(body).unwrap()
+      const toCollect = (res.data.buyback ?? []).filter((m) => m.to_collect).length
       toast.success(
-        buyback
+        direct
+          ? `Buyback saved: sale with delivery challan ${res.data.challan?.number ?? ''}.${toCollect ? ` ${toCollect} old machine${toCollect > 1 ? 's' : ''} to collect at the hospital (schedule the delivery with the pickup in the same trip); ours when it reaches the office.` : ' The old machine is ours now.'}`
+          : buyback
           ? `Buyback saved: sale with delivery challan ${res.data.challan?.number ?? ''}. Their machine${buyback.machines.length > 1 ? 's' : ''} ${buyback.machines.map((m) => m.serial_no).join(', ')} ${buyback.machines.length > 1 ? 'are' : 'is'} ours now.`
           : `Sale saved with delivery challan ${res.data.challan?.number ?? ''}. Make the sale bill from the sale when it is needed.`,
         { duration: 6000 }
@@ -230,13 +247,13 @@ export function SaleForm({ buyback = null }) {
   }
 
   // Errors that do not show under a field (e.g. company state missing, not enough stock)
-  const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_days|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.)/
+  const shown = /^(hospital_id|doctor_id|invoice_date|reminder_lead_days|reminder_lead_months|notes|lines|units\.\d+\.|accessories\.\d+\.|machines$|machines\.\d+\.(unit_id|product_id|mfr_serial_no)$)/
   const general = Object.entries(errors).filter(([k]) => !shown.test(k))
 
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="page-title">{buyback ? 'Buyback: new machine(s) for the customer' : 'New sale'}</h1>
+        <h1 className="page-title">{direct ? 'Buyback: direct exchange' : buyback ? 'Buyback: new machine(s) for the customer' : 'New sale'}</h1>
         <Link to={buyback ? buyback.backTo : '/sales'} className="btn btn-secondary">{buyback ? 'Back' : 'Cancel'}</Link>
       </div>
 
@@ -247,7 +264,17 @@ export function SaleForm({ buyback = null }) {
           </div>
         )}
 
-        {buyback && (
+        {direct && (
+          <DirectOldMachines
+            machines={directMachines}
+            setMachines={setDirectMachines}
+            hospitalId={hospitalId}
+            errors={errors}
+            clearError={(k) => setErrors((e) => ({ ...e, [k]: undefined, machines: undefined }))}
+          />
+        )}
+
+        {buyback && !direct && (
           <div className="card space-y-3 border-sky-200 bg-sky-50/60 p-5 text-sm">
             <p>
               The customer gives back {buyback.machines.length > 1 ? `these ${buyback.machines.length} machines` : 'this machine'} and takes the
@@ -285,10 +312,10 @@ export function SaleForm({ buyback = null }) {
         )}
 
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
-          {buyback ? (
+          {fixedHospital ? (
             <div className="sm:col-span-2">
               <div className="label mb-1.5">Hospital</div>
-              <div className="input bg-slate-50">{buyback.hospital.name}{buyback.hospital.city ? `, ${buyback.hospital.city}` : ''}</div>
+              <div className="input bg-slate-50">{fixedHospital.name}{fixedHospital.city ? `, ${fixedHospital.city}` : ''}</div>
             </div>
           ) : (
           <div className="sm:col-span-2">

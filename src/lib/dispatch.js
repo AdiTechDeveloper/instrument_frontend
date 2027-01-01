@@ -4,7 +4,8 @@ export const COLLECTABLE_FROM = {
   standby: ['on_standby'],
   emergency: ['on_emergency'],
   repair_out: ['with_vendor'],
-  return: ['sold', 'repaired_delivered'],
+  // at_customer: the old machine of a direct exchange (buyback), collected from the hospital
+  return: ['sold', 'repaired_delivered', 'at_customer'],
   // Repair job: machines booked at the customer (pickup first, then repair)
   repair_in: ['sold', 'repaired_delivered', 'at_customer'],
 }

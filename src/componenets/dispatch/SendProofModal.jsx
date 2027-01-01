@@ -13,8 +13,8 @@ function suggestions(d) {
   const h = d.movement?.hospital
   const doctor = d.movement?.doctor
   const unique = uniqueContacts([
-    { phone: d.otp_phone_1, label: 'OTP number 1', otp: true },
-    { phone: d.otp_phone_2, label: 'OTP number 2', otp: true },
+    { phone: d.otp_phone_1, label: d.otp_name_1 ? `OTP number 1 (${d.otp_name_1})` : 'OTP number 1', otp: true },
+    { phone: d.otp_phone_2, label: d.otp_name_2 ? `OTP number 2 (${d.otp_name_2})` : 'OTP number 2', otp: true },
     { phone: h?.ot_contact_phone, label: `OT contact${h?.ot_contact_name ? ` (${h.ot_contact_name})` : ''}` },
     { phone: h?.phone, label: 'Hospital phone' },
     { phone: doctor?.phone, label: `Doctor${doctor?.name ? ` (${doctor.name})` : ''}` },
@@ -23,7 +23,7 @@ function suggestions(d) {
   return unique.map((c) => ({ ...c, checked: hasOtp ? Boolean(c.otp) : c.label !== 'Hospital phone' || !unique.some((x) => x.label.startsWith('OT contact')) }))
 }
 
-// Office: send the booking proof photos (porter / courier / other) to the customer on WhatsApp, and to any other number.
+// Office: send the booking proof (photos and / or the note; porter / courier / other) to the customer on WhatsApp, and to any other number.
 export default function SendProofModal({ dispatch: d, onClose }) {
   const picker = usePhonePicker(() => suggestions(d))
   const [error, setError] = useState('')
@@ -54,7 +54,9 @@ export default function SendProofModal({ dispatch: d, onClose }) {
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-slate-600">
           The customer gets a WhatsApp message ({d.channel.label}{d.tracking_ref ? `, ref ${d.tracking_ref}` : ''}) with a
-          {' '}<span className="font-medium">View proof</span> button that opens the {d.proofs.length} proof photo{d.proofs.length === 1 ? '' : 's'}.
+          {' '}<span className="font-medium">View proof</span> button that opens
+          {d.proofs.length ? ` the ${d.proofs.length} proof photo${d.proofs.length === 1 ? '' : 's'}` : ''}
+          {d.proofs.length && d.proof_note ? ' and' : ''}{d.proof_note ? ' the note' : ''}.
         </p>
 
         <PhonePicker picker={picker} id={`proof-extra-${d.id}`} emptyText="No mobile number on this dispatch. Add one below." />
