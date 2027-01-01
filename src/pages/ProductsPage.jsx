@@ -13,6 +13,7 @@ import ConfirmDialog from '../componenets/ui/ConfirmDialog'
 import ProductFormModal from '../componenets/products/ProductFormModal'
 import Pagination from '../componenets/ui/Pagination'
 import StatusBadge from '../componenets/ui/StatusBadge'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 
 const PER_PAGE = 15
@@ -139,7 +140,7 @@ export default function ProductsPage() {
             className="input max-w-xs"
           />
 
-          <select
+          <SearchSelect
             value={filters.manufacturer_id}
             onChange={(e) => setFilter('manufacturer_id', e.target.value)}
             className={selectClass}
@@ -150,9 +151,9 @@ export default function ProductsPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
 
-          <select
+          <SearchSelect
             value={filters.category_id}
             onChange={(e) => setFilter('category_id', e.target.value)}
             className={selectClass}
@@ -163,9 +164,9 @@ export default function ProductsPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
 
-          <select
+          <SearchSelect
             value={filters.subcategory_id}
             onChange={(e) => setFilter('subcategory_id', e.target.value)}
             className={selectClass}
@@ -176,15 +177,15 @@ export default function ProductsPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
 
-          <select value={filters.type} onChange={(e) => setFilter('type', e.target.value)} className={selectClass}>
+          <SearchSelect value={filters.type} onChange={(e) => setFilter('type', e.target.value)} className={selectClass}>
             <option value="">All types</option>
             <option value="serialized">Serialized</option>
             <option value="batch">Batch</option>
-          </select>
+          </SearchSelect>
 
-          <select
+          <SearchSelect
             value={filters.is_active}
             onChange={(e) => setFilter('is_active', e.target.value)}
             className={selectClass}
@@ -192,7 +193,7 @@ export default function ProductsPage() {
             <option value="">All status</option>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
-          </select>
+          </SearchSelect>
 
           {hasFilters && (
             <button

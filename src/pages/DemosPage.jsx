@@ -8,6 +8,7 @@ import { useGetDemosQuery } from '../../features/demos/demosApi'
 import Pagination from '../componenets/ui/Pagination'
 import { formatDate, money } from '../lib/download'
 import { DEMO_STATE, daysLeftText } from '../lib/demos'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const TABS = [
   { key: 'active', label: 'Active' },
@@ -69,10 +70,10 @@ export default function DemosPage() {
             placeholder="Hospital, doctor, proforma no, product or serial"
             className="input max-w-xs"
           />
-          <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
+          <SearchSelect value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-          </select>
+          </SearchSelect>
         </div>
 
         <div className="overflow-x-auto">

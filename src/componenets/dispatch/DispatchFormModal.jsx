@@ -12,6 +12,7 @@ import {
 } from '../../../features/dispatch/dispatchApi'
 import useExtendEndDate from '../../hooks/useExtendEndDate'
 import { formatDate } from '../../lib/download'
+import SearchSelect from '../ui/SearchSelect'
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -235,11 +236,11 @@ function DispatchForm({
 
         <div>
           <label className="label mb-1.5 block">Channel</label>
-          <select value={channel} onChange={(e) => setChannel(e.target.value)} className="input">
+          <SearchSelect value={channel} onChange={(e) => setChannel(e.target.value)} className="input">
             {(channels?.data ?? [{ value: 'in_house', label: 'In-house staff' }]).map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
 
         {channel === 'other' && (
@@ -260,12 +261,12 @@ function DispatchForm({
         {inHouse ? (
           <div>
             <label className="label mb-1.5 block">Assign to</label>
-            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className={`input ${errors.assigned_user_id ? 'input-error' : ''}`}>
+            <SearchSelect value={assignee} onChange={(e) => setAssignee(e.target.value)} className={`input ${errors.assigned_user_id ? 'input-error' : ''}`}>
               <option value="">Select staff</option>
               {(users?.data ?? []).map((u) => (
                 <option key={u.value} value={u.value}>{u.label}</option>
               ))}
-            </select>
+            </SearchSelect>
             <FieldError error={errors.assigned_user_id} />
           </div>
         ) : (

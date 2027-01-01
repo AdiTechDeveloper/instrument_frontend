@@ -11,6 +11,7 @@ import StatusBadge from '../componenets/ui/StatusBadge'
 import SubcategoryFormModal from '../componenets/subcategories/SubcategoryFormModal'
 import { useDeleteSubcategoryMutation, useGetSubcategoriesQuery } from '../../features/categories/subcategoriesApi'
 import { useGetCategoryOptionsQuery } from '../../features/categories/categoriesApi'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const PER_PAGE = 15
 
@@ -100,7 +101,7 @@ export default function SubcategoriesPage() {
             placeholder="Search by subcategory name"
             className="input max-w-sm"
           />
-          <select
+          <SearchSelect
             value={categoryId}
             onChange={(e) => handleCategoryFilter(e.target.value)}
             className="input w-auto"
@@ -111,7 +112,7 @@ export default function SubcategoriesPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
 
         <div className="overflow-x-auto">

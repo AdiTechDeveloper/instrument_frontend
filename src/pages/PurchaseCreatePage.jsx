@@ -11,6 +11,7 @@ import { useGetManufacturerOptionsQuery } from '../../features/manufacturers/man
 import { money } from '../lib/download'
 import { numberRange } from '../lib/inputFilters'
 import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../lib/price'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const MAX_SERIALS = 200
 const COST_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -204,11 +205,11 @@ export default function PurchaseCreatePage() {
         <div className="card grid gap-4 p-5 sm:grid-cols-3">
           <div>
             <label className="label mb-1.5 block">Manufacturer</label>
-            <select value={manufacturerId} onChange={onSelect('manufacturer', 'manufacturerId', changeManufacturer)} className={`input ${errors.manufacturer_id ? 'input-error' : ''}`}>
+            <SearchSelect value={manufacturerId} onChange={onSelect('manufacturer', 'manufacturerId', changeManufacturer)} className={`input ${errors.manufacturer_id ? 'input-error' : ''}`}>
               {newOption('manufacturer')}
               <option value="">Choose manufacturer</option>
               {activeManufacturers.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.manufacturer_id} />
           </div>
           <div>
@@ -243,7 +244,7 @@ export default function PurchaseCreatePage() {
                 <div key={l.key} className="grid gap-3 p-5 md:grid-cols-12">
                   <div className="md:col-span-5">
                     <label className="label mb-1.5 block">Product</label>
-                    <select
+                    <SearchSelect
                       value={l.product_id}
                       disabled={!manufacturerId}
                       onChange={onSelect('product', `lines.${i}.product_id`, (v) => patchLine(i, { product_id: v, serials: [newSerial()], qty: '1' }), { manufacturer_id: manufacturerId })}
@@ -254,7 +255,7 @@ export default function PurchaseCreatePage() {
                       {products.map((p) => (
                         <option key={p.value} value={p.value}>{p.label} {p.type === 'batch' ? '(qty)' : ''}</option>
                       ))}
-                    </select>
+                    </SearchSelect>
                     <Err msg={errors[`items.${i}.product_id`]} />
                     {type && (
                       <span className={`badge mt-2 ${type === 'batch' ? 'badge-purple' : 'badge-blue'}`}>

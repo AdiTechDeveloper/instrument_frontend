@@ -11,6 +11,7 @@ import ConfirmDialog from '../componenets/ui/ConfirmDialog'
 import Pagination from '../componenets/ui/Pagination'
 import StatusBadge from '../componenets/ui/StatusBadge'
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 
 const PER_PAGE = 15
@@ -116,7 +117,7 @@ export default function DoctorsPage() {
             className="input max-w-xs"
           />
 
-          <select
+          <SearchSelect
             value={filters.hospital_id}
             onChange={(e) => setFilter('hospital_id', e.target.value)}
             className={selectClass}
@@ -127,9 +128,9 @@ export default function DoctorsPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
 
-          <select
+          <SearchSelect
             value={filters.is_active}
             onChange={(e) => setFilter('is_active', e.target.value)}
             className={selectClass}
@@ -137,7 +138,7 @@ export default function DoctorsPage() {
             <option value="">All status</option>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
-          </select>
+          </SearchSelect>
 
           {hasFilters && (
             <button

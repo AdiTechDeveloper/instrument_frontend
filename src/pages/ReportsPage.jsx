@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { useGetReportListQuery, useLazyGetReportQuery } from '../../features/reports/reportsApi'
 import { useGetVendorOptionsQuery } from '../../features/vendors/vendorsApi'
 import { downloadFile } from '../lib/download'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 // Filters of each report. Reports with a period default to the start of this financial year until today (backend).
 const FILTERS = {
@@ -74,24 +75,24 @@ export default function ReportsPage() {
       <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <div>
           <label className="label mb-1.5 block">Report</label>
-          <select value={current ?? ''} onChange={(e) => (setKey(e.target.value), setError(''))} className="input w-auto">
+          <SearchSelect value={current ?? ''} onChange={(e) => (setKey(e.target.value), setError(''))} className="input w-auto">
             {reports.map((r) => <option key={r.key} value={r.key}>{r.title}</option>)}
-          </select>
+          </SearchSelect>
         </div>
         {filters.includes('status') && (
           <div>
             <label className="label mb-1.5 block">Status</label>
-            <select value={params.status} onChange={set('status')} className="input w-auto">
+            <SearchSelect value={params.status} onChange={set('status')} className="input w-auto">
               {STATUS_OPTIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
-            </select>
+            </SearchSelect>
           </div>
         )}
         {filters.includes('days') && (
           <div>
             <label className="label mb-1.5 block">Expiring within</label>
-            <select value={params.days} onChange={set('days')} className="input w-auto">
+            <SearchSelect value={params.days} onChange={set('days')} className="input w-auto">
               {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
-            </select>
+            </SearchSelect>
           </div>
         )}
         {filters.includes('from') && (
@@ -109,10 +110,10 @@ export default function ReportsPage() {
         {filters.includes('vendor_id') && (
           <div>
             <label className="label mb-1.5 block">Vendor</label>
-            <select value={params.vendor_id} onChange={set('vendor_id')} className="input w-auto">
+            <SearchSelect value={params.vendor_id} onChange={set('vendor_id')} className="input w-auto">
               <option value="">All</option>
               {(vendors?.data ?? []).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-            </select>
+            </SearchSelect>
           </div>
         )}
         {filters.includes('serial') && (

@@ -9,6 +9,7 @@ import {
   useIdentifyRepairMachineMutation,
   useLazyLookupUnitQuery,
 } from '../../../features/inventory/inventoryApi'
+import SearchSelect from '../ui/SearchSelect'
 
 // A known unit can be this machine only while it is with a customer
 const AT_CUSTOMER = ['sold', 'repaired_delivered', 'at_customer']
@@ -124,12 +125,12 @@ export default function IdentifyMachineModal({ repairId, machine, onClose }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="label mb-1.5 block">Product</label>
-              <select value={productId} onChange={(e) => setProductId(e.target.value)} className="input">
+              <SearchSelect value={productId} onChange={(e) => setProductId(e.target.value)} className="input">
                 <option value="">Select product</option>
                 {(products?.data ?? []).map((p) => (
                   <option key={p.value} value={p.value}>{p.label} — {p.manufacturer}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="label mb-1.5 block">Manufacturer serial (if it has one)</label>

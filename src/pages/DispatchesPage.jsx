@@ -7,6 +7,7 @@ import { useGetDeliveryChannelsQuery } from '../../features/settings/settingsApi
 import Pagination from '../componenets/ui/Pagination'
 import { DISPATCH_STATUS_CLASS, dispatchStatusLabel } from '../lib/dispatch'
 import { formatDateTime } from '../lib/download'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const EMPTY = { search: '', status: 'pending,in_transit', direction: '', channel: '', assigned_user_id: '' }
 
@@ -48,29 +49,29 @@ export default function DispatchesPage() {
             placeholder="Search hospital, product, serial or tracking ref"
             className="input max-w-xs"
           />
-          <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="input w-auto">
+          <SearchSelect value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="input w-auto">
             <option value="pending,in_transit">Open</option>
             <option value="delivered">Done</option>
             <option value="cancelled">Cancelled</option>
             <option value="">All</option>
-          </select>
-          <select value={filters.direction} onChange={(e) => setFilter('direction', e.target.value)} className="input w-auto">
+          </SearchSelect>
+          <SearchSelect value={filters.direction} onChange={(e) => setFilter('direction', e.target.value)} className="input w-auto">
             <option value="">Deliveries and pickups</option>
             <option value="deliver">Deliveries</option>
             <option value="pickup">Pickups</option>
-          </select>
-          <select value={filters.channel} onChange={(e) => setFilter('channel', e.target.value)} className="input w-auto">
+          </SearchSelect>
+          <SearchSelect value={filters.channel} onChange={(e) => setFilter('channel', e.target.value)} className="input w-auto">
             <option value="">All channels</option>
             {(channels?.data ?? []).map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
             ))}
-          </select>
-          <select value={filters.assigned_user_id} onChange={(e) => setFilter('assigned_user_id', e.target.value)} className="input w-auto">
+          </SearchSelect>
+          <SearchSelect value={filters.assigned_user_id} onChange={(e) => setFilter('assigned_user_id', e.target.value)} className="input w-auto">
             <option value="">Any staff</option>
             {(users?.data ?? []).map((u) => (
               <option key={u.value} value={u.value}>{u.label}</option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
 
         <div className="overflow-x-auto">

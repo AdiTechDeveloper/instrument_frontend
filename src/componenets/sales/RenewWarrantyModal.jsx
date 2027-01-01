@@ -6,6 +6,7 @@ import VisitDatesInput from './VisitDatesInput'
 import { formatDate } from '../../lib/download'
 import { AMC_CHOICES, addDays, periodEnd, renewFrom, todayISO, visitDatesError } from '../../lib/sales'
 import { useRenewWarrantyMutation } from '../../../features/sales/amcApi'
+import SearchSelect from '../ui/SearchSelect'
 
 const WARRANTY_RENEW_CHOICES = [6, 12, 24, 36]
 
@@ -85,11 +86,11 @@ export default function RenewWarrantyModal({ w, title, onClose }) {
         <div className="space-y-2">
           <label className="label block">Renew warranty for</label>
           <div className="flex gap-2">
-            <select value={wChoice} onChange={(e) => setWChoice(e.target.value)} className={`input ${errors.warranty_months ? 'input-error' : ''}`}>
+            <SearchSelect value={wChoice} onChange={(e) => setWChoice(e.target.value)} className={`input ${errors.warranty_months ? 'input-error' : ''}`}>
               <option value="">Don&apos;t renew the warranty</option>
               {WARRANTY_RENEW_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
               <option value="custom">Custom</option>
-            </select>
+            </SearchSelect>
             {wChoice === 'custom' && (
               <input inputMode="numeric" placeholder="Months" value={wCustom} onChange={(e) => setWCustom(e.target.value.replace(/\D/g, '').slice(0, 3))} className="input w-24" />
             )}
@@ -109,11 +110,11 @@ export default function RenewWarrantyModal({ w, title, onClose }) {
             <div>
               <label className="label mb-1.5 block">{hadAmc ? 'Renew AMC for' : 'Add an AMC for'}</label>
               <div className="flex gap-2">
-                <select value={aChoice} onChange={(e) => (setAChoice(e.target.value), setDates(null))} className={`input ${errors.amc_months ? 'input-error' : ''}`}>
+                <SearchSelect value={aChoice} onChange={(e) => (setAChoice(e.target.value), setDates(null))} className={`input ${errors.amc_months ? 'input-error' : ''}`}>
                   <option value="">{hadAmc ? "Don't renew the AMC" : 'No AMC'}</option>
                   {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                   <option value="custom">Custom</option>
-                </select>
+                </SearchSelect>
                 {aChoice === 'custom' && (
                   <input inputMode="numeric" placeholder="Months" value={aCustom} onChange={(e) => (setACustom(e.target.value.replace(/\D/g, '').slice(0, 3)), setDates(null))} className="input w-24" />
                 )}

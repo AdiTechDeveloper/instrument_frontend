@@ -11,7 +11,7 @@ import { ADD_NEW, ENTITIES, clearDraft, draftOrigin, readDraft, saveDraft, setPa
  *   const [hospitalId, setHospitalId] = useState(draft?.hospitalId ?? '')
  *   ...
  *   const { newOption, onSelect } = useAddNew('sale-create', () => ({ hospitalId, doctorId }))   // after them
- *   <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', setHospitalId)}>
+ *   <SearchSelect value={hospitalId} onChange={onSelect('hospital', 'hospitalId', setHospitalId)}>
  *     {newOption('hospital')}
  *
  * draft:  the values saved before leaving (with the new record already set at `field`), or null.
@@ -63,7 +63,7 @@ export default function useAddNew(key, getValues) {
   const newOption = (entity) =>
     canAdd(entity) ? <option value={ADD_NEW}>+ Add new {ENTITIES[entity].label}</option> : null
 
-  // onChange for a plain <select>: "+ Add new" leaves the page, anything else goes to setValue
+  // onChange for a SearchSelect: "+ Add new" leaves the page, anything else goes to setValue
   const onSelect = (entity, field, setValue, prefill) => (e) => {
     if (e.target.value === ADD_NEW) addNew(entity, field, typeof prefill === 'function' ? prefill() : prefill)
     else setValue(e.target.value)

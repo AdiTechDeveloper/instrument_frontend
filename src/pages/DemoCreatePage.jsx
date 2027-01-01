@@ -16,6 +16,7 @@ import { formatDate, money } from '../lib/download'
 import { addDays } from '../lib/demos'
 import { numberRange } from '../lib/inputFilters'
 import { hasPrice, isOptionalMoney, OPTIONAL_PRICE_ERROR, priceOrNull } from '../lib/price'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
 const today = () => new Date().toISOString().slice(0, 10)
@@ -177,20 +178,20 @@ function DemoForm({ defaults }) {
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Hospital</label>
-            <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
+            <SearchSelect value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
               {newOption('hospital')}
               <option value="">Select hospital</option>
               {activeHospitals.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.hospital_id} />
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
+            <SearchSelect value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
               {newOption('doctor')}
               <option value="">{hospitalId ? 'No doctor' : 'Select a hospital first'}</option>
               {(doctors?.data ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.doctor_id} />
           </div>
 
@@ -202,10 +203,10 @@ function DemoForm({ defaults }) {
           <div>
             <label className="label mb-1.5 block">Duration</label>
             <div className="flex gap-2">
-              <select value={durationChoice} onChange={(e) => setDurationChoice(e.target.value)} className="input">
+              <SearchSelect value={durationChoice} onChange={(e) => setDurationChoice(e.target.value)} className="input">
                 {presets.map((d) => <option key={d} value={d}>{d} days</option>)}
                 <option value="custom">Custom</option>
-              </select>
+              </SearchSelect>
               {durationChoice === 'custom' && (
                 <input inputMode="numeric" placeholder="Days" value={customDays} onChange={(e) => setCustomDays(digits(e.target.value, 3))} className="input w-24" />
               )}

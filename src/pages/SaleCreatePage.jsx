@@ -24,6 +24,7 @@ import { AMC_CHOICES, amcMonthsOf, periodEnd, reminderLeadError, visitDatesError
 import useReminderLead from '../hooks/useReminderLead'
 import ReminderLeadSelect from '../componenets/sales/ReminderLeadSelect'
 import VisitDatesInput from '../componenets/sales/VisitDatesInput'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -292,7 +293,7 @@ export function SaleForm({ buyback = null }) {
           ) : (
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Hospital</label>
-            <select
+            <SearchSelect
               value={hospitalId}
               onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))}
               className={`input ${errors.hospital_id ? 'input-error' : ''}`}
@@ -300,17 +301,17 @@ export function SaleForm({ buyback = null }) {
               {newOption('hospital')}
               <option value="">Select hospital</option>
               {activeHospitals.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.hospital_id} />
           </div>
           )}
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
+            <SearchSelect value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className={`input ${errors.doctor_id ? 'input-error' : ''}`}>
               {newOption('doctor')}
               <option value="">{hospitalId ? 'No doctor' : 'Select a hospital first'}</option>
               {(doctors?.data ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.doctor_id} />
           </div>
           <div>
@@ -356,11 +357,11 @@ export function SaleForm({ buyback = null }) {
                   <div className="md:col-span-3">
                     <label className="label mb-1.5 block">Warranty</label>
                     <div className="flex gap-2">
-                      <select value={l.warranty_choice} onChange={(e) => patchUnit(i, { warranty_choice: e.target.value })} className="input">
+                      <SearchSelect value={l.warranty_choice} onChange={(e) => patchUnit(i, { warranty_choice: e.target.value })} className="input">
                         <option value="0">No warranty</option>
                         {WARRANTY_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                         <option value="custom">Custom</option>
-                      </select>
+                      </SearchSelect>
                       {l.warranty_choice === 'custom' && (
                         <input
                           inputMode="numeric"
@@ -376,11 +377,11 @@ export function SaleForm({ buyback = null }) {
                   <div className="md:col-span-2">
                     <label className="label mb-1.5 block">AMC</label>
                     <div className="flex gap-2">
-                      <select value={l.amc_choice} onChange={(e) => patchUnit(i, { amc_choice: e.target.value, amc_visit_dates: null, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
+                      <SearchSelect value={l.amc_choice} onChange={(e) => patchUnit(i, { amc_choice: e.target.value, amc_visit_dates: null, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errors[`units.${i}.amc_months`] ? 'input-error' : ''}`}>
                         <option value="">No AMC</option>
                         {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                         <option value="custom">Custom</option>
-                      </select>
+                      </SearchSelect>
                       {l.amc_choice === 'custom' && (
                         <input inputMode="numeric" placeholder="Months" value={l.amc_months} onChange={(e) => patchUnit(i, { amc_months: e.target.value.replace(/\D/g, '').slice(0, 3), amc_visit_dates: null })} className="input w-20" />
                       )}
@@ -451,14 +452,14 @@ export function SaleForm({ buyback = null }) {
                 <div key={a.key} className="grid gap-3 p-5 md:grid-cols-12">
                   <div className="md:col-span-5">
                     <label className="label mb-1.5 block">Accessory</label>
-                    <select value={a.product_id} onChange={(e) => patchAcc(i, { product_id: e.target.value, pack_codes: [] })} className={`input ${errors[`accessories.${i}.product_id`] ? 'input-error' : ''}`}>
+                    <SearchSelect value={a.product_id} onChange={(e) => patchAcc(i, { product_id: e.target.value, pack_codes: [] })} className={`input ${errors[`accessories.${i}.product_id`] ? 'input-error' : ''}`}>
                       <option value="">Select accessory</option>
                       {stock.map((s) => (
                         <option key={s.id} value={s.id} disabled={s.qty_on_hand < 1}>
                           {s.product.name} — {s.qty_on_hand} in stock
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                     <Err msg={errors[`accessories.${i}.product_id`]} />
                     <PackCodes codes={a.pack_codes} onRemove={(c) => setAccessories((list) => removeScannedPack(list, i, c))} />
                     <Err msg={errors[`accessories.${i}.pack_codes`]} />

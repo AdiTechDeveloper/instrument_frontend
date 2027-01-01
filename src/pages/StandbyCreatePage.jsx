@@ -9,6 +9,7 @@ import { checkStockAccessories, stockAccessoriesBody } from '../lib/accessories'
 import { useGetRepairQuery, useGetRepairsQuery } from '../../features/inventory/inventoryApi'
 import { useOpenStandbyCaseMutation } from '../../features/service/serviceApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
@@ -108,7 +109,7 @@ export default function StandbyCreatePage() {
               placeholder="Search repair by hospital, serial or product"
               className="input max-w-xl"
             />
-            <select
+            <SearchSelect
               value={repairId}
               onChange={(e) => (setRepairId(e.target.value), setMachineId(''), setErrors({}))}
               className={`input max-w-xl ${errors.repair_movement_id ? 'input-error' : ''}`}
@@ -120,7 +121,7 @@ export default function StandbyCreatePage() {
               {shownRepairs.map((r) => (
                 <option key={r.id} value={r.id}>{repairLabel(r)}</option>
               ))}
-            </select>
+            </SearchSelect>
             {!loadingRepairs && shownRepairs.length === 0 && (
               <p className="mt-1 text-xs text-slate-500">{search ? 'No open repair job matches.' : 'No open repair job without a standby case.'}</p>
             )}
@@ -128,7 +129,7 @@ export default function StandbyCreatePage() {
             {repairMachines.length > 1 && (
               <div>
                 <label className="label mb-1.5 block">Which machine needs standby?</label>
-                <select value={machineId} onChange={(e) => setMachineId(e.target.value)} className={`input max-w-xl ${errors.customer_unit_id ? 'input-error' : ''}`}>
+                <SearchSelect value={machineId} onChange={(e) => setMachineId(e.target.value)} className={`input max-w-xl ${errors.customer_unit_id ? 'input-error' : ''}`}>
                   <option value="">Select the machine</option>
                   {repairMachines.map((m) => (
                     <option key={m.item_id} value={m.item_id}>
@@ -137,7 +138,7 @@ export default function StandbyCreatePage() {
                         : `${m.serial_no}${m.mfr_serial_no ? ` / ${m.mfr_serial_no}` : ''} · ${m.product}`}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </div>
             )}
             <Err msg={errors.customer_unit_id} />

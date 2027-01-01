@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react'
 import { useGetBatchStocksQuery } from '../../../features/inventory/inventoryApi'
 import { addScannedPack, removeScannedPack } from '../../lib/accessories'
 import PackScanInput, { PackCodes } from './PackScanInput'
+import SearchSelect from '../ui/SearchSelect'
 
 // Digits and one dot only, up to 2 decimals
 const priceInput = (v) => {
@@ -55,7 +56,7 @@ export default function StockAccessoryPicker({
         return (
           <div key={a.key} className="grid grid-cols-12 items-start gap-2">
             <div className={withPrice ? 'col-span-12 sm:col-span-5' : 'col-span-7'}>
-              <select
+              <SearchSelect
                 value={a.product_id}
                 onChange={(e) => patch(i, { product_id: e.target.value, pack_codes: [] })}
                 className={`input ${errors[`${field}.${i}.product_id`] ? 'input-error' : ''}`}
@@ -66,7 +67,7 @@ export default function StockAccessoryPicker({
                     {s.product.name} — {s.qty_on_hand} in stock
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               <Err msg={errors[`${field}.${i}.product_id`]} />
               <PackCodes codes={a.pack_codes} onRemove={(c) => onChange(removeScannedPack(value, i, c))} />
               <Err msg={errors[`${field}.${i}.pack_codes`]} />

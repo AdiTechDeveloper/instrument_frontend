@@ -14,6 +14,7 @@ import { COLLECTABLE_FROM, RECEIVE_BY_SCAN_TYPES } from '../../lib/dispatch'
 import { useGetHospitalOptionsQuery } from '../../../features/hospitals/hospitalsApi'
 import { useGetDoctorOptionsQuery } from '../../../features/inventory/inventoryApi'
 import { useGetMovementQuery, useTransferMovementMutation } from '../../../features/dispatch/dispatchApi'
+import SearchSelect from '../ui/SearchSelect'
 
 function TransferModal({ movement, onClose }) {
   const navigate = useNavigate()
@@ -51,7 +52,7 @@ function TransferModal({ movement, onClose }) {
         </p>
         <div>
           <label className="label mb-1.5 block">New hospital</label>
-          <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId(''), setError('')))} className="input">
+          <SearchSelect value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId(''), setError('')))} className="input">
             {newOption('hospital')}
             <option value="">Select hospital</option>
             {(hospitals?.data ?? [])
@@ -59,17 +60,17 @@ function TransferModal({ movement, onClose }) {
               .map((h) => (
                 <option key={h.value} value={h.value}>{h.label}</option>
               ))}
-          </select>
+          </SearchSelect>
         </div>
         <div>
           <label className="label mb-1.5 block">Doctor (optional)</label>
-          <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
+          <SearchSelect value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
             {newOption('doctor')}
             <option value="">—</option>
             {(doctors?.data ?? []).map((d) => (
               <option key={d.value} value={d.value}>{d.label}</option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">

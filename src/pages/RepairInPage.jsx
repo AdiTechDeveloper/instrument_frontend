@@ -21,6 +21,7 @@ import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
 import StockAccessoryPicker from '../componenets/inventory/StockAccessoryPicker'
 import { checkStockAccessories, stockAccessoriesBody } from '../lib/accessories'
 import usePermission from '../hooks/usePermission'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const MAX_PHOTOS = 10
 const MAX_MACHINES = 20
@@ -269,7 +270,7 @@ export default function RepairInPage() {
         <div className="card grid gap-4 p-5 sm:grid-cols-2">
           <div>
             <label className="label mb-1.5 block">Hospital</label>
-            <select
+            <SearchSelect
               value={hospitalId}
               onChange={onSelect('hospital', 'hospitalId', (v) => {
                 setHospitalId(v)
@@ -283,19 +284,19 @@ export default function RepairInPage() {
               {activeHospitals.map((h) => (
                 <option key={h.value} value={h.value}>{h.label}</option>
               ))}
-            </select>
+            </SearchSelect>
             <p className="mt-1 text-xs text-slate-500">Scan / search a machine first and its hospital and doctor fill in by themselves.</p>
             <FieldError error={errors.hospital_id} />
           </div>
           <div>
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
+            <SearchSelect value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
               {newOption('doctor')}
               <option value="">—</option>
               {(doctors?.data ?? []).map((d) => (
                 <option key={d.value} value={d.value}>{d.label}</option>
               ))}
-            </select>
+            </SearchSelect>
             <FieldError error={errors.doctor_id} />
           </div>
           <div className="sm:col-span-2">
@@ -423,7 +424,7 @@ export default function RepairInPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="label mb-1.5 block">Product</label>
-                      <select
+                      <SearchSelect
                         value={m.newUnit.product_id}
                         onChange={onSelect('product', `machines.${i}.newUnit.product_id`, (v) => (patch(i, { newUnit: { ...m.newUnit, product_id: v } }), clearError(`machines.${i}.product_id`)), { type: 'serialized' })}
                         className={`input ${errors[`machines.${i}.product_id`] ? 'input-error' : ''}`}
@@ -433,7 +434,7 @@ export default function RepairInPage() {
                         {(products?.data ?? []).map((p) => (
                           <option key={p.value} value={p.value}>{p.label} — {p.manufacturer}</option>
                         ))}
-                      </select>
+                      </SearchSelect>
                       <FieldError error={errors[`machines.${i}.product_id`]} />
                     </div>
                     <div>
@@ -467,7 +468,7 @@ export default function RepairInPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="label mb-1.5 block">Product (if known)</label>
-                      <select
+                      <SearchSelect
                         value={m.unknown.product_id}
                         onChange={onSelect('product', `machines.${i}.unknown.product_id`, (v) => (patch(i, { unknown: { ...m.unknown, product_id: v } }), clearError(`machines.${i}.description`)), { type: 'serialized' })}
                         className="input"
@@ -477,7 +478,7 @@ export default function RepairInPage() {
                         {(products?.data ?? []).map((p) => (
                           <option key={p.value} value={p.value}>{p.label} — {p.manufacturer}</option>
                         ))}
-                      </select>
+                      </SearchSelect>
                       <FieldError error={errors[`machines.${i}.product_id`]} />
                     </div>
                     <div>
@@ -599,13 +600,13 @@ export default function RepairInPage() {
               {machines.length > 1 && (
                 <div className="px-4">
                   <label className="label mb-1.5 block">Standby is for</label>
-                  <select value={standbyFor} onChange={(e) => (setStandbyFor(Number(e.target.value)), clearError('standby_for'))} className={`input max-w-md ${errors.standby_for ? 'input-error' : ''}`}>
+                  <SearchSelect value={standbyFor} onChange={(e) => (setStandbyFor(Number(e.target.value)), clearError('standby_for'))} className={`input max-w-md ${errors.standby_for ? 'input-error' : ''}`}>
                     {machines.map((m, i) => (
                       <option key={m.key} value={i}>
                         Machine {i + 1}{m.unit ? ` · ${m.unit.serial_no}` : m.unknown?.description ? ` · ${m.unknown.description}` : ''}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
               )}
               {errors.standby_for && <div className="px-4"><FieldError error={errors.standby_for} /></div>}

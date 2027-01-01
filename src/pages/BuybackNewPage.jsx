@@ -7,6 +7,7 @@ import { useGetRepairsQuery } from '../../features/inventory/inventoryApi'
 import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsApi'
 import { formatDate } from '../lib/download'
 import { SaleForm } from './SaleCreatePage'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const idList = (text) => (text ?? '').split(',').map(Number).filter(Boolean)
 
@@ -101,7 +102,7 @@ export default function BuybackNewPage() {
 
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
-          <select
+          <SearchSelect
             value={hospitalId}
             onChange={(e) => setUrl({ hospital: e.target.value, items: '' })}
             className="input w-auto max-w-xs"
@@ -109,7 +110,7 @@ export default function BuybackNewPage() {
           >
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-          </select>
+          </SearchSelect>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}

@@ -11,6 +11,7 @@ import UserFormModal from '../componenets/users/UserFormModal'
 import Pagination from '../componenets/ui/Pagination'
 import StatusBadge from '../componenets/ui/StatusBadge'
 import { permissionLabel } from '../lib/permissions'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 
 const PER_PAGE = 15
@@ -125,7 +126,7 @@ export default function UsersPage() {
             className="input max-w-xs"
           />
 
-          <select
+          <SearchSelect
             value={filters.role}
             onChange={(e) => setFilter('role', e.target.value)}
             className="input w-auto"
@@ -133,9 +134,9 @@ export default function UsersPage() {
             <option value="">All roles</option>
             <option value="admin">Admin</option>
             <option value="staff">Staff</option>
-          </select>
+          </SearchSelect>
 
-          <select
+          <SearchSelect
             value={filters.is_active}
             onChange={(e) => setFilter('is_active', e.target.value)}
             className="input w-auto"
@@ -143,7 +144,7 @@ export default function UsersPage() {
             <option value="">All status</option>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
-          </select>
+          </SearchSelect>
 
           {hasFilters && (
             <button

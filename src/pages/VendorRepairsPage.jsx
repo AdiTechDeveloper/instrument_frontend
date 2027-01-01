@@ -10,6 +10,7 @@ import StateTabs from '../componenets/ui/StateTabs'
 import { formatDate } from '../lib/download'
 import { daysLeftText } from '../lib/demos'
 import { VENDOR_REPAIR_STATE } from '../lib/service'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const TABS = [
   { key: 'open', label: 'Open' },
@@ -45,10 +46,10 @@ export default function VendorRepairsPage() {
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <input value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} maxLength={100} placeholder="Vendor alias, product or serial" className="input max-w-xs" />
-          <select value={vendorId} onChange={(e) => (setVendorId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
+          <SearchSelect value={vendorId} onChange={(e) => (setVendorId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
             <option value="">All vendors</option>
             {(vendors?.data ?? []).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-          </select>
+          </SearchSelect>
         </div>
         <div className="overflow-x-auto">
           <table className={`data-table ${isFetching ? 'opacity-60' : ''}`}>

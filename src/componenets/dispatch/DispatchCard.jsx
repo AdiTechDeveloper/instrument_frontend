@@ -23,6 +23,7 @@ import {
   useUploadProofsMutation,
   useVerifyOtpMutation,
 } from '../../../features/dispatch/dispatchApi'
+import SearchSelect from '../ui/SearchSelect'
 
 const errorOf = (err) => {
   const errors = err?.data?.errors
@@ -54,12 +55,12 @@ function ReasonModal({ title, label, confirmText, danger, withReturnTo, loading,
         {withReturnTo && (
           <div>
             <label className="label mb-1.5 block">Unit goes back to</label>
-            <select value={returnTo} onChange={(e) => setReturnTo(e.target.value)} className="input">
+            <SearchSelect value={returnTo} onChange={(e) => setReturnTo(e.target.value)} className="input">
               <option value="">Where it was before (default)</option>
               <option value="in_stock">In stock</option>
               <option value="reserved">Reserved (try again later)</option>
               <option value="under_repair">Under repair</option>
-            </select>
+            </SearchSelect>
           </div>
         )}
         <div className="flex justify-end gap-2">

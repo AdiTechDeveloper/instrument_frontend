@@ -8,6 +8,7 @@ import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsAp
 import Pagination from '../componenets/ui/Pagination'
 import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import { formatDate } from '../lib/download'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const EMPTY = { search: '', status: '', hospital_id: '', standby_needed: '' }
 
@@ -54,22 +55,22 @@ export default function RepairsPage() {
             placeholder="Search product, serial or hospital"
             className="input max-w-xs"
           />
-          <select value={filters.hospital_id} onChange={(e) => setFilter('hospital_id', e.target.value)} className="input w-auto">
+          <SearchSelect value={filters.hospital_id} onChange={(e) => setFilter('hospital_id', e.target.value)} className="input w-auto">
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
-          <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="input w-auto">
+          </SearchSelect>
+          <SearchSelect value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="input w-auto">
             <option value="">Open and closed</option>
             <option value="open">Open</option>
             <option value="closed">Closed</option>
-          </select>
-          <select value={filters.standby_needed} onChange={(e) => setFilter('standby_needed', e.target.value)} className="input w-auto">
+          </SearchSelect>
+          <SearchSelect value={filters.standby_needed} onChange={(e) => setFilter('standby_needed', e.target.value)} className="input w-auto">
             <option value="">Standby: any</option>
             <option value="true">Standby needed</option>
             <option value="false">No standby</option>
-          </select>
+          </SearchSelect>
           {hasFilters && (
             <button onClick={() => (setFilters(EMPTY), setPage(1))} className="btn btn-secondary btn-sm">Clear filters</button>
           )}

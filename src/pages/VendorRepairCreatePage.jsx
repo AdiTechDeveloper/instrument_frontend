@@ -11,6 +11,7 @@ import { useGetVendorOptionsQuery } from '../../features/vendors/vendorsApi'
 import { useGetUnitQuery } from '../../features/inventory/inventoryApi'
 import { useCreateVendorRepairMutation } from '../../features/service/serviceApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
@@ -85,11 +86,11 @@ function VendorRepairForm({ initial }) {
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Vendor</label>
-            <select value={vendorId} onChange={onSelect('vendor', 'vendorId', setVendorId)} className={`input ${errors.vendor_id ? 'input-error' : ''}`}>
+            <SearchSelect value={vendorId} onChange={onSelect('vendor', 'vendorId', setVendorId)} className={`input ${errors.vendor_id ? 'input-error' : ''}`}>
               {newOption('vendor')}
               <option value="">Select vendor</option>
               {(vendors?.data ?? []).filter((v) => !v.label.endsWith('(inactive)')).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.vendor_id} />
           </div>
           <div>

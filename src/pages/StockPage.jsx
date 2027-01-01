@@ -18,6 +18,7 @@ import UnitStatusBadge from '../componenets/inventory/UnitStatusBadge'
 import PacksModal from '../componenets/inventory/PacksModal'
 import { holderText } from '../lib/holder'
 import { formatDate } from '../lib/download'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const TABS = [
   { key: 'own', label: 'Own stock' },
@@ -31,12 +32,12 @@ const selectClass = 'input w-auto'
 
 function Select({ value, onChange, placeholder, options }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
+    <SearchSelect value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
       <option value="">{placeholder}</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>{o.label}</option>
       ))}
-    </select>
+    </SearchSelect>
   )
 }
 

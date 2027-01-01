@@ -4,6 +4,7 @@ import useDebounce from '../hooks/useDebounce'
 import { useGetMessageLogsQuery } from '../../features/messages/messagesApi'
 import Pagination from '../componenets/ui/Pagination'
 import { formatDateTime } from '../lib/download'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const STATUS = { sent: 'badge-green', failed: 'bg-red-50 text-red-700', queued: 'bg-amber-50 text-amber-700' }
 
@@ -28,18 +29,18 @@ export default function MessageLogPage() {
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <input value={search} onChange={set(setSearch)} maxLength={100} placeholder="Phone or text" className="input max-w-xs" />
-          <select value={status} onChange={set(setStatus)} className="input w-auto">
+          <SearchSelect value={status} onChange={set(setStatus)} className="input w-auto">
             <option value="">All statuses</option>
             <option value="sent">Sent</option>
             <option value="failed">Failed</option>
             <option value="queued">Queued</option>
-          </select>
-          <select value={key} onChange={set(setKey)} className="input w-auto">
+          </SearchSelect>
+          <SearchSelect value={key} onChange={set(setKey)} className="input w-auto">
             <option value="">All types</option>
             {['otp', 'delivery_ack', 'pickup_ack', 'staff_assignment', 'warranty_expiry', 'amc_service_due', 'amc_expiry', 'demo_pre_end', 'demo_overdue', 'standby_overdue', 'emergency_overdue', 'vendor_overdue'].map((k) => (
               <option key={k} value={k}>{k}</option>
             ))}
-          </select>
+          </SearchSelect>
           <label className="flex items-center gap-2 text-sm text-slate-600">From <input type="date" value={from} onChange={set(setFrom)} className="input w-auto" /></label>
           <label className="flex items-center gap-2 text-sm text-slate-600">To <input type="date" value={to} onChange={set(setTo)} className="input w-auto" /></label>
         </div>

@@ -11,6 +11,7 @@ import { useGetHospitalOptionsQuery } from '../../features/hospitals/hospitalsAp
 import { useGetDoctorOptionsQuery } from '../../features/inventory/inventoryApi'
 import { useCreateEmergencyMutation } from '../../features/service/serviceApi'
 import InStockUnitPicker from '../componenets/inventory/InStockUnitPicker'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const Err = ({ msg }) => (msg ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null)
@@ -90,20 +91,20 @@ export default function EmergencyCreatePage() {
         <div className="card grid gap-4 p-5 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Hospital</label>
-            <select value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
+            <SearchSelect value={hospitalId} onChange={onSelect('hospital', 'hospitalId', (v) => (setHospitalId(v), setDoctorId('')))} className={`input ${errors.hospital_id ? 'input-error' : ''}`}>
               {newOption('hospital')}
               <option value="">Select hospital</option>
               {activeHospitals.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.hospital_id} />
           </div>
           <div className="sm:col-span-2">
             <label className="label mb-1.5 block">Doctor (optional)</label>
-            <select value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
+            <SearchSelect value={doctorId} onChange={onSelect('doctor', 'doctorId', setDoctorId, () => ({ hospital_ids: [Number(hospitalId)] }))} disabled={!hospitalId} className="input">
               {newOption('doctor')}
               <option value="">{hospitalId ? 'No doctor' : 'Select a hospital first'}</option>
               {(doctors?.data ?? []).map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
+            </SearchSelect>
             <Err msg={errors.doctor_id} />
           </div>
           <div className="sm:col-span-2">

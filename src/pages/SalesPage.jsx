@@ -10,6 +10,7 @@ import { useGetSalesQuery } from '../../features/sales/salesApi'
 import Pagination from '../componenets/ui/Pagination'
 import { formatDate, money, openFile } from '../lib/download'
 import { DELIVERY_BADGE } from '../lib/sales'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 // One list, three menu entries: all sales, challans waiting for their bill, buyback sales
 const KINDS = {
@@ -90,22 +91,22 @@ export default function SalesPage({ kind = 'sales' }) {
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <input value={search} onChange={filter(setSearch)} maxLength={100} placeholder="Hospital, invoice no, product or serial" className="input max-w-xs" />
-          <select value={status} onChange={filter(setStatus)} className="input w-auto">
+          <SearchSelect value={status} onChange={filter(setStatus)} className="input w-auto">
             <option value="">All</option>
             <option value="open">Not delivered</option>
             <option value="closed">Delivered</option>
             <option value="cancelled">Cancelled</option>
-          </select>
+          </SearchSelect>
           {!k.fixed?.bill && (
-            <select value={bill} onChange={filter(setBill)} className="input w-auto">
+            <SearchSelect value={bill} onChange={filter(setBill)} className="input w-auto">
               <option value="">Billed or not</option>
               <option value="pending">Bill pending</option>
-            </select>
+            </SearchSelect>
           )}
-          <select value={hospitalId} onChange={filter(setHospitalId)} className="input w-auto max-w-xs">
+          <SearchSelect value={hospitalId} onChange={filter(setHospitalId)} className="input w-auto max-w-xs">
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-          </select>
+          </SearchSelect>
           <label className="flex items-center gap-2 text-sm text-slate-600">
             From <input type="date" value={from} onChange={filter(setFrom)} className="input w-auto" />
           </label>

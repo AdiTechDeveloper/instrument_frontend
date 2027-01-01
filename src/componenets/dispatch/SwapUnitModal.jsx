@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import Modal from '../ui/Modal'
 import { useSwapPickupUnitMutation } from '../../../features/dispatch/dispatchApi'
 import { pickupChoices } from '../../lib/dispatch'
+import SearchSelect from '../ui/SearchSelect'
 
 const label = (u) => `${u.serial_no} · ${u.product ?? 'Machine'}${u.mfr_serial_no ? ` · Mfr ${u.mfr_serial_no}` : ''}`
 
@@ -48,17 +49,17 @@ export default function SwapUnitModal({ dispatch: d, onClose }) {
         </p>
         <div>
           <label className="label mb-1.5 block" htmlFor={`swap-a-${d.id}`}>Ticked, but did not come</label>
-          <select id={`swap-a-${d.id}`} value={notCame} onChange={(e) => (setNotCame(e.target.value), setError(''))} className="input">
+          <SearchSelect id={`swap-a-${d.id}`} value={notCame} onChange={(e) => (setNotCame(e.target.value), setError(''))} className="input">
             <option value="">Choose...</option>
             {onItsWay.map((u) => <option key={u.id} value={u.id}>{label(u)}</option>)}
-          </select>
+          </SearchSelect>
         </div>
         <div>
           <label className="label mb-1.5 block" htmlFor={`swap-b-${d.id}`}>Came instead</label>
-          <select id={`swap-b-${d.id}`} value={came} onChange={(e) => (setCame(e.target.value), setError(''))} className="input">
+          <SearchSelect id={`swap-b-${d.id}`} value={came} onChange={(e) => (setCame(e.target.value), setError(''))} className="input">
             <option value="">Choose...</option>
             {stillThere.map((u) => <option key={u.id} value={u.id}>{label(u)}</option>)}
-          </select>
+          </SearchSelect>
         </div>
         {otherModel && (
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">These are different products. Check again before saving.</p>

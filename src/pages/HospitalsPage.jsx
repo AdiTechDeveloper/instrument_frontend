@@ -11,6 +11,7 @@ import Pagination from '../componenets/ui/Pagination'
 import StatusBadge from '../componenets/ui/StatusBadge'
 import { useGetGstStatesQuery } from '../../features/gst/gstApi'
 import { useDeleteHospitalMutation, useGetHospitalsQuery } from '../../features/hospitals/hospitalsApi'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 
 const PER_PAGE = 15
@@ -123,7 +124,7 @@ export default function HospitalsPage() {
             className="input max-w-xs"
           />
 
-          <select
+          <SearchSelect
             value={filters.state_code}
             onChange={(e) => setFilter('state_code', e.target.value)}
             className={selectClass}
@@ -134,9 +135,9 @@ export default function HospitalsPage() {
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
 
-          <select
+          <SearchSelect
             value={filters.is_active}
             onChange={(e) => setFilter('is_active', e.target.value)}
             className={selectClass}
@@ -144,7 +145,7 @@ export default function HospitalsPage() {
             <option value="">All status</option>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
-          </select>
+          </SearchSelect>
 
           {hasFilters && (
             <button

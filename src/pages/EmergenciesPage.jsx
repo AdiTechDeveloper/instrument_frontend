@@ -10,6 +10,7 @@ import StateTabs from '../componenets/ui/StateTabs'
 import { formatDate } from '../lib/download'
 import { daysLeftText } from '../lib/demos'
 import { EMERGENCY_STATE } from '../lib/service'
+import SearchSelect from '../componenets/ui/SearchSelect'
 
 const TABS = [
   { key: 'active', label: 'Active' },
@@ -45,10 +46,10 @@ export default function EmergenciesPage() {
       <div className="card">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <input value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} maxLength={100} placeholder="Hospital, reason, product or serial" className="input max-w-xs" />
-          <select value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
+          <SearchSelect value={hospitalId} onChange={(e) => (setHospitalId(e.target.value), setPage(1))} className="input w-auto max-w-xs">
             <option value="">All hospitals</option>
             {(hospitals?.data ?? []).map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-          </select>
+          </SearchSelect>
         </div>
         <div className="overflow-x-auto">
           <table className={`data-table ${isFetching ? 'opacity-60' : ''}`}>

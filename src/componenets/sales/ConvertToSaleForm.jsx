@@ -11,6 +11,7 @@ import useReminderLead from '../../hooks/useReminderLead'
 import usePhonePicker, { customerContacts } from '../../hooks/usePhonePicker'
 import PhonePicker from '../ui/PhonePicker'
 import ReminderLeadSelect from './ReminderLeadSelect'
+import SearchSelect from '../ui/SearchSelect'
 
 const WARRANTY_CHOICES = [3, 6, 9, 12]
 const PRICE_FILTER = numberRange({ max: 99999999.99, decimals: 2 })
@@ -232,11 +233,11 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
               <div className="md:col-span-3">
                 <label className="label mb-1.5 block">Warranty</label>
                 <div className="flex gap-2">
-                  <select disabled={!l.selected} value={l.warranty_choice} onChange={(e) => patch(i, { warranty_choice: e.target.value })} className="input">
+                  <SearchSelect disabled={!l.selected} value={l.warranty_choice} onChange={(e) => patch(i, { warranty_choice: e.target.value })} className="input">
                     <option value="0">No warranty</option>
                     {WARRANTY_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                     <option value="custom">Custom</option>
-                  </select>
+                  </SearchSelect>
                   {l.warranty_choice === 'custom' && (
                     <input inputMode="numeric" disabled={!l.selected} placeholder="Months" value={l.warranty_custom} onChange={(e) => patch(i, { warranty_custom: digits(e.target.value, 3) })} className="input w-24" />
                   )}
@@ -249,11 +250,11 @@ export default function ConvertToSaleForm({ source, products, atStatus, convert,
               <div className="md:col-span-2">
                 <label className="label mb-1.5 block">AMC</label>
                 <div className="flex gap-2">
-                  <select disabled={!l.selected} value={l.amc_choice} onChange={(e) => patch(i, { amc_choice: e.target.value, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errFor(i, 'amc_months') ? 'input-error' : ''}`}>
+                  <SearchSelect disabled={!l.selected} value={l.amc_choice} onChange={(e) => patch(i, { amc_choice: e.target.value, ...(e.target.value ? {} : { amc_services: '' }) })} className={`input ${errFor(i, 'amc_months') ? 'input-error' : ''}`}>
                     <option value="">No AMC</option>
                     {AMC_CHOICES.map((m) => <option key={m} value={m}>{m} months</option>)}
                     <option value="custom">Custom</option>
-                  </select>
+                  </SearchSelect>
                   {l.amc_choice === 'custom' && (
                     <input inputMode="numeric" disabled={!l.selected} placeholder="Months" value={l.amc_months} onChange={(e) => patch(i, { amc_months: digits(e.target.value, 3) })} className="input w-20" />
                   )}

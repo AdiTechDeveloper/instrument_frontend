@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import SearchSelect from '../ui/SearchSelect'
 
 const PRESETS = [7, 15, 30, 60, 90]
 const MONTHS = { 30: '1 month', 60: '2 months', 90: '3 months' }
@@ -15,7 +16,7 @@ export default function ReminderLeadSelect({ value, onChange, error }) {
     <div>
       <label className="label mb-1.5 block" htmlFor="reminder-lead">Warranty expiry reminder</label>
       <div className="flex gap-2">
-        <select
+        <SearchSelect
           id="reminder-lead"
           value={custom ? 'custom' : String(Number(value))}
           onChange={(e) => {
@@ -29,7 +30,7 @@ export default function ReminderLeadSelect({ value, onChange, error }) {
             <option key={d} value={d}>{d} days{MONTHS[d] ? ` (${MONTHS[d]})` : ''} before</option>
           ))}
           <option value="custom">Custom (days)</option>
-        </select>
+        </SearchSelect>
         {custom && (
           <input
             inputMode="numeric"
